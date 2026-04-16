@@ -20,6 +20,12 @@ const { width } = Dimensions.get('window');
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+// Helper to navigate to a tab from HomeScreen (which lives inside the tab navigator)
+function useTabNavigate() {
+  const navigation = useNavigation();
+  return (tabName: string) => (navigation as any).navigate(tabName);
+}
+
 const QUICK_TIPS = [
   { icon: '🌡️', text: 'Keep your vet\'s number in your phone' },
   { icon: '🧰', text: 'Have a pet first aid kit at home' },
@@ -31,6 +37,7 @@ const EMERGENCY_GUIDES = FIRST_AID_GUIDES.filter((g) => g.severity === 'critical
 
 export default function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const navigateToTab = useTabNavigate();
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -57,7 +64,7 @@ export default function HomeScreen() {
         {/* Emergency Banner */}
         <TouchableOpacity
           style={styles.emergencyBanner}
-          onPress={() => navigation.navigate('MainTabs' as any)}
+          onPress={() => navigateToTab('FirstAid')}
           activeOpacity={0.85}
         >
           <Text style={styles.emergencyBannerIcon}>🚨</Text>
@@ -72,7 +79,7 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>🚨 Critical Emergencies</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('MainTabs' as any)}>
+            <TouchableOpacity onPress={() => navigateToTab('FirstAid')}>
               <Text style={styles.seeAll}>See all →</Text>
             </TouchableOpacity>
           </View>
@@ -133,14 +140,19 @@ export default function HomeScreen() {
           <Text style={styles.servicesBannerSub}>Shop food, find vets, book sitters</Text>
           <View style={styles.servicesRow}>
             {[
-              { icon: '🛒', label: 'Pet Food' },
-              { icon: '🏥', label: 'Find a Vet' },
-              { icon: '🐕', label: 'Pet Sitters' },
+              { icon: '🛒', label: 'Pet Food', tab: 'Marketplace' },
+              { icon: '🏥', label: 'Find a Vet', tab: 'Vets' },
+              { icon: '🐕', label: 'Pet Sitters', tab: 'PetSitting' },
             ].map((s) => (
-              <View key={s.label} style={styles.serviceChip}>
+              <TouchableOpacity
+                key={s.label}
+                style={styles.serviceChip}
+                onPress={() => navigateToTab(s.tab)}
+                activeOpacity={0.8}
+              >
                 <Text style={styles.serviceChipIcon}>{s.icon}</Text>
                 <Text style={styles.serviceChipLabel}>{s.label}</Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         </View>
