@@ -7,11 +7,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.andrewm014.petaid",
+      "bundleIdentifier": "com.petaid",
       "buildNumber": "3"
     },
     "android": {
-      "package": "com.andrewm014.petaid",
+      "package": "com.petaid",
       "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",

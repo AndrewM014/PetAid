@@ -42,7 +42,7 @@ PetAid helps until a vet can. It does not replace a vet. If you are worried, pho
 • A first aid kit list for your kind of pet
 • Clearer steps for dogs and cats
 
-**Category:** Medical, or Lifestyle. **Tags:** pets, first aid.
+**Category:** Lifestyle. **Tags:** pets, first aid.
 
 ## Answers for the Play Console forms
 
