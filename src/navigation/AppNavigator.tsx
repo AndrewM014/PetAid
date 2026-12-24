@@ -1,119 +1,66 @@
-import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { DarkTheme, DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View, Text, StyleSheet, Platform } from 'react-native';
-import { Colors } from '../theme/colors';
-
+import React, { useMemo } from 'react';
+import { Icon } from '../components/ui';
+import type { IconName } from '../data/types';
+import GuideScreen from '../screens/GuideScreen';
 import HomeScreen from '../screens/HomeScreen';
-import FirstAidListScreen from '../screens/FirstAidListScreen';
-import FirstAidDetailScreen from '../screens/FirstAidDetailScreen';
-import MarketplaceScreen from '../screens/MarketplaceScreen';
-import VetContactsScreen from '../screens/VetContactsScreen';
-import PetSittingScreen from '../screens/PetSittingScreen';
-import ProfileScreen from '../screens/ProfileScreen';
+import PetsScreen from '../screens/PetsScreen';
+import KitScreen from '../screens/KitScreen';
+import VetScreen from '../screens/VetScreen';
+import { FONT, useTheme } from '../theme/theme';
 
+export type TabParamList = { Home: undefined; Kit: undefined; Vet: undefined };
 export type RootStackParamList = {
-  MainTabs: undefined;
-  FirstAidDetail: { guideId: string };
-};
-
-export type TabParamList = {
-  Home: undefined;
-  FirstAid: undefined;
-  Marketplace: undefined;
-  Vets: undefined;
-  PetSitting: undefined;
-  Profile: undefined;
+  Tabs: NavigatorScreenParams<TabParamList> | undefined;
+  Guide: { id: string };
+  Pets: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-function TabIcon({ emoji, focused, label }: { emoji: string; focused: boolean; label: string }) {
-  return (
-    <View style={styles.tabIconContainer}>
-      <Text style={[styles.tabEmoji, focused && styles.tabEmojiFocused]}>{emoji}</Text>
-      <Text style={[styles.tabLabel, focused && styles.tabLabelFocused]}>{label}</Text>
-    </View>
-  );
-}
+const tabIcon = (name: IconName) =>
+  function TabIcon({ color, size }: { color: string; size: number }) {
+    return <Icon name={name} color={color} size={size} />;
+  };
 
-function MainTabs() {
+function Tabs() {
+  const t = useTheme();
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarShowLabel: false,
+        tabBarActiveTintColor: t.accent,
+        tabBarInactiveTintColor: t.textSoft,
+        tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.line },
+        tabBarLabelStyle: { fontFamily: FONT.semibold, fontSize: 12 },
       }}
     >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon emoji="🏠" focused={focused} label="Home" /> }}
-      />
-      <Tab.Screen
-        name="FirstAid"
-        component={FirstAidListScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon emoji="🩺" focused={focused} label="First Aid" /> }}
-      />
-      <Tab.Screen
-        name="Marketplace"
-        component={MarketplaceScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon emoji="🛒" focused={focused} label="Shop" /> }}
-      />
-      <Tab.Screen
-        name="Vets"
-        component={VetContactsScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon emoji="🏥" focused={focused} label="Vets" /> }}
-      />
-      <Tab.Screen
-        name="PetSitting"
-        component={PetSittingScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon emoji="🐾" focused={focused} label="Sitters" /> }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon emoji="👤" focused={focused} label="Profile" /> }}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'First aid', tabBarIcon: tabIcon('paw') }} />
+      <Tab.Screen name="Kit" component={KitScreen} options={{ title: 'Kit', tabBarIcon: tabIcon('medical-bag') }} />
+      <Tab.Screen name="Vet" component={VetScreen} options={{ title: 'Call a vet', tabBarIcon: tabIcon('phone') }} />
     </Tab.Navigator>
   );
 }
 
 export default function AppNavigator() {
+  const t = useTheme();
+  const theme = useMemo(() => {
+    const base = t.dark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: { ...base.colors, primary: t.accent, background: t.background, card: t.surface, text: t.text, border: t.line },
+    };
+  }, [t]);
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={theme} documentTitle={{ formatter: () => 'PetAid' }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen
-          name="FirstAidDetail"
-          component={FirstAidDetailScreen}
-          options={{ animation: 'slide_from_right' }}
-        />
+        <Stack.Screen name="Tabs" component={Tabs} />
+        <Stack.Screen name="Guide" component={GuideScreen} />
+        <Stack.Screen name="Pets" component={PetsScreen} options={{ presentation: 'modal' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  tabBar: {
-    backgroundColor: Colors.white,
-    borderTopColor: Colors.gray200,
-    borderTopWidth: 1,
-    height: Platform.OS === 'ios' ? 85 : 70,
-    paddingTop: 6,
-    paddingBottom: Platform.OS === 'ios' ? 22 : 8,
-    elevation: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-  },
-  tabIconContainer: { alignItems: 'center', justifyContent: 'center', paddingTop: 2 },
-  tabEmoji: { fontSize: 20, opacity: 0.45 },
-  tabEmojiFocused: { opacity: 1, transform: [{ scale: 1.1 }] },
-  tabLabel: { fontSize: 9, color: Colors.gray500, marginTop: 2, fontWeight: '400' },
-  tabLabelFocused: { color: Colors.primary, fontWeight: '700' },
-});

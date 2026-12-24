@@ -13,3 +13,5 @@ web-build/
 *.env
 android/
 ios/
+keystore.properties
+petaid-signing.properties

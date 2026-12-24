@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>3D first aid model</title>
+<style>
+  :root { --label: #0f2430; --label-text: #ffffff; }
+  :root[data-theme='dark'] { --label: #f2f7f8; --label-text: #0f2430; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .mark { position: absolute; left: 0; top: 0; }
+  .mark[hidden] { display: none; }
+  .mark i { position: absolute; left: -1px; bottom: 0; width: 2px; height: var(--stem, 30px); background: var(--label); }
+  .mark i::after { content: ''; position: absolute; left: -4px; bottom: -5px; width: 10px; height: 10px; border-radius: 50%; background: #e0412f; box-shadow: 0 0 0 2px #fff; }
+  .mark span { position: absolute; bottom: var(--stem, 30px); left: 0; transform: translateX(calc(-50% + var(--shift, 0px))); white-space: nowrap; padding: 5px 10px; border-radius: 6px; background: var(--label); color: var(--label-text); font: 600 13px/1.25 'Atkinson Hyperlegible Next', system-ui, sans-serif; }
+  .mark.tap span { pointer-events: auto; cursor: pointer; padding: 9px 13px; font-size: 14px; }
+  .mark.below i { bottom: auto; top: 0; }
+  .mark.below i::after { bottom: auto; top: -5px; }
+  .mark.below span { bottom: auto; top: var(--stem, 30px); }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<script>/*VIEWER*/</script>
+</body>
+</html>

@@ -2,26 +2,38 @@
   "expo": {
     "name": "PetAid",
     "slug": "petaid",
-    "version": "1.0.0",
+    "version": "3.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.andrewm014.petaid",
-      "buildNumber": "1"
+      "bundleIdentifier": "com.petaid",
+      "buildNumber": "3"
     },
     "android": {
-      "package": "com.andrewm014.petaid",
-      "versionCode": 1,
+      "package": "com.petaid",
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#E8F5E9"
-      }
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png",
+        "backgroundColor": "#12616E"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
-    ]
+      "expo-font",
+      "./plugins/withPlayRelease"
+    ],
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#EDF3F3",
+    "description": "First aid steps for 64 kinds of pet, shown on 3D models. Works offline."
   }
 }
