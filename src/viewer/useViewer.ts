@@ -3,6 +3,9 @@ import { useTheme } from '../theme/theme';
 import { readModel } from './modelFile';
 import { messagesFor, parseFromViewer, type StageProps } from './protocol';
 
+/** A page that says nothing for this long is not going to. Old phones need several seconds. */
+const GIVE_UP_AFTER = 20000;
+
 export type StageStatus = 'loading' | 'shown' | 'failed';
 
 /** Keeps the 3D page in step with the props, on both native and web. */
@@ -46,6 +49,12 @@ export function useViewer(props: StageProps, post: (json: string) => void) {
     return () => { wanted = false; };
   }, [ready, post, showJson, model]);
 
+  useEffect(() => {
+    if (status !== 'loading') return;
+    const timer = setTimeout(() => setStatus('failed'), GIVE_UP_AFTER);
+    return () => clearTimeout(timer);
+  }, [status]);
+
   const lastReset = useRef(resetKey);
   useEffect(() => {
     if (ready && resetKey !== lastReset.current) post(JSON.stringify({ app: 'petaid', type: 'reset' }));
@@ -55,7 +64,7 @@ export function useViewer(props: StageProps, post: (json: string) => void) {
   const receive = useCallback(
     (data: unknown) => {
       const message = parseFromViewer(data);
-      if (!message) return;
+      if (!message) return undefined;
       if (message.type === 'ready') setReady(true);
       if (message.type === 'shown') setStatus('shown');
       if (message.type === 'mark') onMark?.(message.id);
@@ -63,6 +72,7 @@ export function useViewer(props: StageProps, post: (json: string) => void) {
         console.warn(`3D model: ${message.message}`);
         setStatus('failed');
       }
+      return message.type;
     },
     [onMark],
   );

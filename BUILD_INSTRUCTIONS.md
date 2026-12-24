@@ -1,5 +1,7 @@
 # Build PetAid
 
+You need Node 20.19.4 or newer.
+
 ## Try it
 
 ```bash
@@ -9,7 +11,7 @@ npx expo start      # scan the code with Expo Go, or press w for the web
 
 ## Android release
 
-You need JDK 17 and the Android SDK, with `ANDROID_HOME` set.
+You also need JDK 17 and the Android SDK (platform 36, NDK 27.1), with `ANDROID_HOME` set.
 
 ### 1. Set the upload key (once)
 
@@ -45,9 +47,13 @@ npm run build:android
 | `android/app/build/outputs/bundle/release/app-release.aab` | Upload to Google Play |
 | `android/app/build/outputs/apk/release/app-release.apk` | Install on a phone to test |
 
-`android/` is made from `app.json` each time, so do not edit it. `plugins/withReleaseSigning.js` adds the signing setup. Without the four lines above, the build uses the debug key, and Google Play rejects it.
+`android/` is made from `app.json` each time, so do not edit it. `plugins/withPlayRelease.js` adds the signing setup and the code shrinking. Without the four lines above, the build stops, because Google Play rejects a bundle without the upload key.
 
-### 4. Publish
+### 4. Check it on a phone
+
+Code shrinking and Android's own buttons only show in a release build on Android. Install the APK, then open a guide, turn the model, change the pet, save a vet's number and tap Call vet. Try it with the three-button bar too.
+
+### 5. Publish
 
 The listing text and form answers are in [store/listing.md](store/listing.md), and the privacy policy is in [store/privacy.md](store/privacy.md).
 

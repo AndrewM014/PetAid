@@ -35,6 +35,13 @@ Guides and 3D models work with no connection. No account, no ads, no tracking.
 
 PetAid helps until a vet can. It does not replace a vet. If you are worried, phone your vet now.
 
+**What's new** (500 at most)
+
+• 64 kinds of pet, from hamsters to horses, each with its own guides
+• New, realistic 3D models
+• A first aid kit list for your kind of pet
+• Clearer steps for dogs and cats
+
 **Category:** Medical, or Lifestyle. **Tags:** pets, first aid.
 
 ## Answers for the Play Console forms

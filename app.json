@@ -15,6 +15,7 @@
       "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png",
         "backgroundColor": "#12616E"
       },
       "blockedPermissions": [
@@ -29,7 +30,7 @@
     },
     "plugins": [
       "expo-font",
-      "./plugins/withReleaseSigning"
+      "./plugins/withPlayRelease"
     ],
     "icon": "./assets/icon.png",
     "backgroundColor": "#EDF3F3",

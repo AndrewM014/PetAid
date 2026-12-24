@@ -40,11 +40,11 @@ export default function HomeScreen() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: t.background }}
+      style={{ backgroundColor: t.background, marginTop: insets.top }}
       contentContainerStyle={{ paddingBottom: GAP.xxl }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={[styles.page, { paddingTop: insets.top + GAP.l }]}>
+      <View style={[styles.page, { paddingTop: GAP.l }]}>
         <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>What’s wrong?</Text>
         <View accessibilityRole="tablist" accessibilityLabel="Your pet" style={styles.pets}>
           {shortlist.map((id) => {

@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dial, NEARBY_VETS, open } from '../components/links';
+import { dial, NEARBY_VETS, open, phoneDigits } from '../components/links';
 import { Button, Heading, Icon } from '../components/ui';
 import { POISON_LINES } from '../data/help';
 import { useAppState } from '../state/AppState';
 import { GAP, MAX_WIDTH, ROUND, TYPE, useTheme } from '../theme/theme';
-
-const digits = (text: string) => text.replace(/\D/g, '');
 
 export default function VetScreen() {
   const t = useTheme();
@@ -19,7 +17,7 @@ export default function VetScreen() {
   const [error, setError] = useState('');
 
   const save = () => {
-    if (digits(phone).length < 3) {
+    if (phoneDigits(phone).length < 3) {
       setError('Enter the phone number, such as 01202 555 000.');
       return;
     }
@@ -31,9 +29,9 @@ export default function VetScreen() {
   const field = [TYPE.body, styles.field, { color: t.text, backgroundColor: t.background, borderColor: t.line }];
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={{ paddingBottom: GAP.xxl }} keyboardShouldPersistTaps="handled">
-        <View style={[styles.page, { paddingTop: insets.top + GAP.l }]}>
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
+      <ScrollView style={{ backgroundColor: t.background, marginTop: insets.top }} contentContainerStyle={{ paddingBottom: GAP.xxl }} keyboardShouldPersistTaps="handled">
+        <View style={[styles.page, { paddingTop: GAP.l }]}>
           <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>Call a vet</Text>
 
           <View style={[styles.card, { backgroundColor: t.surface }]}>
@@ -41,7 +39,7 @@ export default function VetScreen() {
               <>
                 <Heading>Save your vet</Heading>
                 <Text style={[TYPE.body, { color: t.textSoft }]}>
-                  Then “Call vet” in every guide rings them in one tap. The number stays on this phone.
+                  Then “Call vet” in every guide opens your phone with their number ready. It stays on this phone.
                 </Text>
                 <View style={styles.label}>
                   <Text style={[TYPE.strong, { color: t.text }]}>Clinic name</Text>

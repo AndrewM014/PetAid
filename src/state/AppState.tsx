@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { tell } from '../components/links';
 import { PETS } from '../data/pets';
 
 /** How many pets stay one tap away on the first screen. */
@@ -47,6 +48,8 @@ function read(text: string | null): Saved {
 /** Everything stays on the phone. There is no account and no server. */
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [saved, setSaved] = useState<Saved | null>(null);
+  const changed = useRef(false);
+  const warned = useRef(false);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -55,11 +58,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // A failed save only costs a preference, so it must not interrupt anyone.
-    if (saved) AsyncStorage.setItem(KEY, JSON.stringify(saved)).catch(() => undefined);
+    // Nothing to save until someone changes something. If reading failed, saving now would wipe the vet's number.
+    if (!saved || !changed.current) return;
+    AsyncStorage.setItem(KEY, JSON.stringify(saved)).catch(() => {
+      if (!warned.current) tell('Could not save', 'Your vet, pets and kit will be forgotten when you close PetAid. Free some space on this phone, then try again.');
+      warned.current = true;
+    });
   }, [saved]);
 
   const change = useCallback((edit: (now: Saved) => Partial<Saved>) => {
+    changed.current = true;
     setSaved((now) => (now ? { ...now, ...edit(now) } : now));
   }, []);
 

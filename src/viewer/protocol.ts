@@ -20,6 +20,8 @@ export interface StageProps {
 export type FromViewer =
   | { type: 'ready' }
   | { type: 'shown' }
+  /** The phone took the graphics memory back, so the page is blank for good. */
+  | { type: 'lost' }
   | { type: 'touched' }
   | { type: 'mark'; id: string }
   | { type: 'error'; message: string };

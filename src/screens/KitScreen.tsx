@@ -21,8 +21,8 @@ export default function KitScreen() {
   const packed = items.filter((item) => kit.includes(item.id)).length;
 
   return (
-    <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={{ paddingBottom: GAP.xxl }}>
-      <View style={[styles.page, { paddingTop: insets.top + GAP.l }]}>
+    <ScrollView style={{ backgroundColor: t.background, marginTop: insets.top }} contentContainerStyle={{ paddingBottom: GAP.xxl }}>
+      <View style={[styles.page, { paddingTop: GAP.l }]}>
         <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>First aid kit</Text>
         <Text style={[TYPE.body, { color: t.textSoft }]}>Pet: {pet.name}. Tick what you already have.</Text>
         <View style={[styles.stage, { backgroundColor: t.stage }]}>

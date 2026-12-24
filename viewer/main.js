@@ -129,7 +129,11 @@ let last = 0;
 let flight = null;
 let home = null;
 
+/** The phone took the graphics memory back. The page stays blank, so the app replaces it. */
+let lost = false;
+
 function send(message) {
+  if (lost) return;
   const text = JSON.stringify(message);
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(text);
   else if (window.parent !== window) window.parent.postMessage(text, '*');
@@ -332,7 +336,10 @@ controls.addEventListener('start', () => {
 window.addEventListener('resize', resize);
 window.addEventListener('message', receive);
 document.addEventListener('message', receive);
-canvas.addEventListener('webglcontextlost', () => send({ type: 'error', message: 'context lost' }));
+canvas.addEventListener('webglcontextlost', () => {
+  send({ type: 'lost' });
+  lost = true;
+});
 
 // Used by the render test to step to an exact moment.
 window.petaid = {

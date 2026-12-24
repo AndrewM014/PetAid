@@ -181,7 +181,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
         </View>
       </View>
 
-      <View style={[styles.footer, { backgroundColor: t.surface, borderColor: t.line, paddingBottom: Math.max(insets.bottom, GAP.m) }]}>
+      <View style={[styles.footer, { backgroundColor: t.surface, borderColor: t.line, paddingBottom: insets.bottom + GAP.m }]}>
         <View style={styles.footerRow}>
         <Button kind="alert" icon="phone" label="Call vet" onPress={call} style={styles.footerCall} hint={vet.phone ? undefined : 'Opens a page to find and save a vet'} />
         <Button kind="quiet" label="Back" disabled={tab === 'steps' && index === 0} onPress={() => (tab === 'steps' ? setIndex(index - 1) : setTab('steps'))} />
