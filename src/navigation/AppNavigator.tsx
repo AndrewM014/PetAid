@@ -6,6 +6,7 @@ import { Icon } from '../components/ui';
 import type { IconName } from '../data/types';
 import GuideScreen from '../screens/GuideScreen';
 import HomeScreen from '../screens/HomeScreen';
+import PetsScreen from '../screens/PetsScreen';
 import KitScreen from '../screens/KitScreen';
 import VetScreen from '../screens/VetScreen';
 import { FONT, useTheme } from '../theme/theme';
@@ -14,6 +15,7 @@ export type TabParamList = { Home: undefined; Kit: undefined; Vet: undefined };
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Guide: { id: string };
+  Pets: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -57,6 +59,7 @@ export default function AppNavigator() {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen name="Guide" component={GuideScreen} />
+        <Stack.Screen name="Pets" component={PetsScreen} options={{ presentation: 'modal' }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

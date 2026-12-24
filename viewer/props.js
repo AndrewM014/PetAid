@@ -14,7 +14,7 @@ export const COLOURS = {
 };
 
 export function material(colour, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, flatShading: true, ...extra });
+  return new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7, ...extra });
 }
 
 export function mesh(geometry, colour, extra) {
@@ -188,9 +188,10 @@ export function phone() {
   call.rotation.x = Math.PI / 2;
   call.position.set(0, -0.25, 0.06);
   group.add(call);
+  // Green, because a red cross on white is a protected emblem.
   const cross = new THREE.Group();
-  cross.add(mesh(new THREE.BoxGeometry(0.24, 0.08, 0.02), COLOURS.alert));
-  cross.add(mesh(new THREE.BoxGeometry(0.08, 0.24, 0.02), COLOURS.alert));
+  cross.add(mesh(new THREE.BoxGeometry(0.24, 0.08, 0.02), '#157a4a'));
+  cross.add(mesh(new THREE.BoxGeometry(0.08, 0.24, 0.02), '#157a4a'));
   cross.position.set(0, 0.16, 0.06);
   group.add(cross);
   return group;
@@ -253,5 +254,83 @@ export function carrier() {
   wall(0.14, 0.4, 5.6, 1.5, 0);
   wall(3.1, 0.7, 0.14, 0, -2.75);
   wall(3.1, 0.7, 0.14, 0, 2.75);
+  return group;
+}
+
+/** Glass fish tank, open at the top, sized to the pet inside. */
+export function tank(size, water = COLOURS.water) {
+  const group = new THREE.Group();
+  const clear = { transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.1 };
+  const fill = mesh(new THREE.BoxGeometry(size.x, size.y * 0.9, size.z), water, { ...clear, opacity: 0.16 });
+  fill.position.y = size.y * 0.45;
+  const top = mesh(new THREE.BoxGeometry(size.x, 0.02, size.z), water, { ...clear, opacity: 0.35 });
+  top.position.y = size.y * 0.9;
+  const gravel = mesh(new THREE.BoxGeometry(size.x, 0.16, size.z), '#cbb894');
+  gravel.position.y = 0.08;
+  for (const part of [fill, top]) part.castShadow = part.receiveShadow = false;
+  group.add(fill, top, gravel);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x, size.y, size.z)),
+    new THREE.LineBasicMaterial({ color: '#5f8790' }),
+  );
+  edges.position.y = size.y / 2;
+  group.add(edges);
+  group.surface = size.y * 0.9;
+  return group;
+}
+
+/** Lamp on a stand, for warmth. */
+export function lamp() {
+  const group = new THREE.Group();
+  const shade = mesh(new THREE.CylinderGeometry(0.12, 0.42, 0.42, 20, 1, true), COLOURS.cuff, { side: THREE.DoubleSide });
+  const bulb = mesh(new THREE.SphereGeometry(0.16, 12, 10), '#ffcf7a', { emissive: '#ff9d2e', emissiveIntensity: 1.4 });
+  bulb.position.y = -0.08;
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 1.1, 1.9, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ffb14a', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  beam.position.y = -1.1;
+  group.add(shade, bulb, beam);
+  group.beam = beam;
+  return group;
+}
+
+export function thermometer(level = 0.6) {
+  const group = new THREE.Group();
+  const tube = mesh(new THREE.CapsuleGeometry(0.11, 1.1, 4, 12), '#ffffff');
+  const red = mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.1 * level, 8), COLOURS.alert);
+  red.position.set(0, -0.55 + 0.55 * level, 0.085);
+  const bulb = mesh(new THREE.SphereGeometry(0.15, 12, 10), COLOURS.alert);
+  bulb.position.y = -0.62;
+  group.add(tube, red, bulb);
+  for (let i = 0; i < 6; i++) {
+    const mark = mesh(new THREE.BoxGeometry(0.07, 0.015, 0.02), COLOURS.ink);
+    mark.position.set(0.06, -0.35 + i * 0.16, 0.1);
+    group.add(mark);
+  }
+  return group;
+}
+
+/** Test tubes for tank water. */
+export function testKit() {
+  const group = new THREE.Group();
+  const rack = mesh(new THREE.BoxGeometry(1.0, 0.24, 0.3), COLOURS.wood);
+  rack.position.y = 0.12;
+  group.add(rack);
+  ['#e9d36a', '#8dbd6b', '#c25b8a'].forEach((colour, i) => {
+    const tube = mesh(new THREE.CapsuleGeometry(0.09, 0.55, 4, 10), colour, { transparent: true, opacity: 0.85 });
+    tube.position.set((i - 1) * 0.3, 0.5, 0);
+    group.add(tube);
+  });
+  return group;
+}
+
+export function bucket() {
+  const group = new THREE.Group();
+  const pail = mesh(new THREE.CylinderGeometry(0.5, 0.38, 0.8, 20, 1, true), '#4d7fd1', { side: THREE.DoubleSide });
+  pail.position.y = 0.4;
+  const water = mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.02, 20), COLOURS.water);
+  water.position.y = 0.66;
+  group.add(pail, water);
   return group;
 }

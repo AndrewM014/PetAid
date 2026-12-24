@@ -1,18 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { Species } from '../data/types';
+import { PETS } from '../data/pets';
+
+/** How many pets stay one tap away on the first screen. */
+const SHORTLIST = 4;
 
 interface Saved {
-  species: Species;
+  /** The pet on show now. */
+  petId: string;
+  /** Pets chosen lately. */
+  shortlist: string[];
   vet: { name: string; phone: string };
   kit: string[];
 }
 
-const EMPTY: Saved = { species: 'dog', vet: { name: '', phone: '' }, kit: [] };
+const EMPTY: Saved = { petId: 'dog', shortlist: ['dog', 'cat'], vet: { name: '', phone: '' }, kit: [] };
 const KEY = 'petaid.v2';
 
 interface AppState extends Saved {
-  setSpecies: (species: Species) => void;
+  setPet: (id: string) => void;
   setVet: (vet: Saved['vet']) => void;
   toggleKit: (id: string) => void;
 }
@@ -22,9 +28,14 @@ const Context = createContext<AppState | null>(null);
 function read(text: string | null): Saved {
   if (!text) return EMPTY;
   try {
-    const value = JSON.parse(text) as Partial<Saved>;
+    const value = JSON.parse(text) as Partial<Saved> & { species?: string };
+    const known = (id: unknown): id is string => PETS.some((pet) => pet.id === id);
+    // Version 2.0 kept only `species`, a dog or a cat.
+    const petId = [value.petId, value.species].find(known) ?? EMPTY.petId;
+    const shortlist = Array.isArray(value.shortlist) ? value.shortlist.filter(known).slice(0, SHORTLIST) : EMPTY.shortlist;
     return {
-      species: value.species === 'cat' ? 'cat' : 'dog',
+      petId,
+      shortlist: shortlist.includes(petId) ? shortlist : [petId, ...shortlist].slice(0, SHORTLIST),
       vet: { name: String(value.vet?.name ?? ''), phone: String(value.vet?.phone ?? '') },
       kit: Array.isArray(value.kit) ? value.kit.map(String) : [],
     };
@@ -56,7 +67,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     () =>
       saved && {
         ...saved,
-        setSpecies: (species) => change(() => ({ species })),
+        setPet: (petId) =>
+          change((now) => ({
+            petId,
+            shortlist: now.shortlist.includes(petId) ? now.shortlist : [petId, ...now.shortlist].slice(0, SHORTLIST),
+          })),
         setVet: (vet) => change(() => ({ vet })),
         toggleKit: (id) =>
           change((now) => ({ kit: now.kit.includes(id) ? now.kit.filter((k) => k !== id) : [...now.kit, id] })),

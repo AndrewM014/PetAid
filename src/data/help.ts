@@ -1,3 +1,5 @@
+import type { Kind } from './types';
+
 export interface HelpLine {
   region: string;
   name: string;
@@ -17,21 +19,39 @@ export interface KitItem {
   id: string;
   name: string;
   use: string;
+  /** Kinds of pet the item is for. Left out when it suits all of them. */
+  kinds?: Kind[];
 }
 
-export const KIT: KitItem[] = [
-  { id: 'gauze', name: 'Gauze pads and clean cloths', use: 'Press on a bleeding wound' },
-  { id: 'dressing', name: 'Non-stick dressings', use: 'Go under a bandage, or over a burn' },
-  { id: 'bandage', name: 'Self-sticking bandage', use: 'Holds a dressing without pulling fur' },
-  { id: 'saline', name: 'Sterile saline', use: 'Rinses eyes and wounds' },
-  { id: 'tweezers', name: 'Blunt-ended tweezers', use: 'Take out an object you can see' },
-  { id: 'gloves', name: 'Disposable gloves', use: 'Protect you from chemicals and blood' },
-  { id: 'towel', name: 'Towel and blanket', use: 'Warmth, safe handling and carrying' },
-  { id: 'muzzle', name: 'Soft muzzle that fits', use: 'Pain makes gentle pets bite' },
-  { id: 'cone', name: 'Recovery cone', use: 'Stops licking and eye rubbing' },
-  { id: 'thermometer', name: 'Digital thermometer', use: 'Normal is 37.5 to 39.2 °C' },
+const FURRY: Kind[] = ['dog', 'cat', 'small', 'hoofed'];
+const LAND: Kind[] = [...FURRY, 'bird', 'poultry', 'reptile'];
+
+const KIT: KitItem[] = [
+  { id: 'gauze', name: 'Gauze pads and clean cloths', use: 'Press on a bleeding wound', kinds: LAND },
+  { id: 'dressing', name: 'Non-stick dressings', use: 'Go under a bandage, or over a burn', kinds: LAND },
+  { id: 'bandage', name: 'Self-sticking bandage', use: 'Holds a dressing without pulling fur', kinds: ['dog', 'cat', 'hoofed'] },
+  { id: 'saline', name: 'Sterile saline', use: 'Rinses eyes and wounds', kinds: LAND },
+  { id: 'cornflour', name: 'Cornflour', use: 'Dab on a bleeding claw or beak tip', kinds: ['bird', 'poultry', 'reptile', 'small', 'invertebrate'] },
+  { id: 'tweezers', name: 'Blunt-ended tweezers', use: 'Take out an object you can see', kinds: LAND },
+  { id: 'gloves', name: 'Disposable gloves', use: 'Protect you, and protect delicate skin' },
+  { id: 'towel', name: 'Towel and blanket', use: 'Warmth, safe handling and carrying', kinds: LAND },
+  { id: 'box', name: 'Small box with air holes', use: 'A dark, quiet place on the way to the vet', kinds: ['small', 'bird', 'poultry', 'reptile', 'amphibian', 'invertebrate'] },
+  { id: 'heat', name: 'Heat pad or hot water bottle', use: 'Goes under half the box, wrapped in a towel', kinds: ['small', 'bird', 'poultry', 'reptile'] },
+  { id: 'muzzle', name: 'Soft muzzle that fits', use: 'Pain makes gentle pets bite', kinds: ['dog', 'cat'] },
+  { id: 'cone', name: 'Recovery cone', use: 'Stops licking and eye rubbing', kinds: ['dog', 'cat'] },
+  { id: 'thermometer', name: 'Digital thermometer', use: 'Normal is 37.5 to 39.2 °C', kinds: ['dog', 'cat'] },
+  { id: 'homeThermometer', name: 'Thermometer for the tank or cage', use: 'Shows if their home is too hot or too cold', kinds: ['small', 'bird', 'reptile', 'amphibian', 'fish', 'invertebrate'] },
+  { id: 'testKit', name: 'Water test kit', use: 'Checks ammonia, nitrite and pH', kinds: ['fish', 'amphibian'] },
+  { id: 'waterConditioner', name: 'Water conditioner', use: 'Takes chlorine out of tap water', kinds: ['fish', 'amphibian'] },
+  { id: 'airPump', name: 'Battery air pump and air stone', use: 'Adds oxygen in a power cut', kinds: ['fish'] },
+  { id: 'tub', name: 'Clean tub with a lid', use: 'Holds them while you fix the tank', kinds: ['fish', 'amphibian'] },
+  { id: 'spray', name: 'Spray bottle for clean water', use: 'Keeps skin and air damp', kinds: ['amphibian', 'invertebrate', 'reptile'] },
+  { id: 'brush', name: 'Soft, fine paintbrush', use: 'Gentle dabbing and cleaning', kinds: ['invertebrate'] },
+  { id: 'headcollar', name: 'Head collar and lead rope', use: 'Lets you hold them safely', kinds: ['hoofed'] },
   { id: 'light', name: 'Small torch', use: 'Look in the mouth or for a wound' },
-  { id: 'scissors', name: 'Round-tipped scissors', use: 'Cut bandage and matted fur' },
-  { id: 'card', name: 'Old bank card', use: 'Scrape out a bee sting' },
-  { id: 'papers', name: 'Vaccine record and medicine list', use: 'The first thing an emergency vet asks for' },
+  { id: 'scissors', name: 'Round-tipped scissors', use: 'Cut bandage and matted fur', kinds: FURRY },
+  { id: 'card', name: 'Old bank card', use: 'Scrape out a bee sting', kinds: ['dog', 'cat'] },
+  { id: 'papers', name: 'Vet records and medicine list', use: 'The first thing an emergency vet asks for' },
 ];
+
+export const kitFor = (kind: Kind) => KIT.filter((item) => !item.kinds || item.kinds.includes(kind));

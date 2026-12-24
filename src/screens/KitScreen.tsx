@@ -3,7 +3,8 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/ui';
-import { KIT } from '../data/help';
+import { kitFor } from '../data/help';
+import { findPet } from '../data/pets';
 import { useAppState } from '../state/AppState';
 import { GAP, MAX_WIDTH, ROUND, TYPE, useTheme } from '../theme/theme';
 import ModelStage from '../viewer/ModelStage';
@@ -14,22 +15,24 @@ export default function KitScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const { kit, toggleKit } = useAppState();
-  const packed = KIT.filter((item) => kit.includes(item.id)).length;
+  const { kit, petId, toggleKit } = useAppState();
+  const pet = findPet(petId);
+  const items = kitFor(pet.kind);
+  const packed = items.filter((item) => kit.includes(item.id)).length;
 
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={{ paddingBottom: GAP.xxl }}>
       <View style={[styles.page, { paddingTop: insets.top + GAP.l }]}>
         <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>First aid kit</Text>
-        <Text style={[TYPE.body, { color: t.textSoft }]}>Keep one at home and one in the car. Tick what you already have.</Text>
+        <Text style={[TYPE.body, { color: t.textSoft }]}>Pet: {pet.name}. Tick what you already have.</Text>
         <View style={[styles.stage, { backgroundColor: t.stage }]}>
           <ModelStage scene={SCENE} active={focused} turnable={false} label="3D model of a first aid kit" />
         </View>
         <Text accessibilityLiveRegion="polite" style={[TYPE.heading, { color: t.text }]}>
-          {packed === KIT.length ? 'Your kit is complete' : `${packed} of ${KIT.length} packed`}
+          {packed === items.length ? 'Your kit is complete' : `${packed} of ${items.length} packed`}
         </Text>
         <View style={[styles.list, { backgroundColor: t.surface }]}>
-          {KIT.map((item, i) => {
+          {items.map((item, i) => {
             const on = kit.includes(item.id);
             return (
               <Pressable

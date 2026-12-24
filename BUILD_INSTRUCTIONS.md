@@ -1,99 +1,67 @@
-# PetAid — APK & iOS Build Instructions
+# Build PetAid
 
-## Prerequisites
-
-1. **Expo account** — Create free at https://expo.dev/signup
-2. **EAS CLI** — Install globally:
-   ```bash
-   npm install -g eas-cli
-   ```
-3. **Login to EAS:**
-   ```bash
-   eas login
-   ```
-
----
-
-## Build Android APK (for testing/sideloading)
+## Try it
 
 ```bash
-cd PetAid
-eas build --platform android --profile preview
-```
-
-- This builds a `.apk` file (not AAB) — directly installable on Android
-- Build runs on Expo's cloud servers (~10–15 minutes)
-- You get a download link when done
-- **No Android Studio required**
-
-### Install APK on Android device
-1. Download the `.apk` from the EAS build link
-2. On your Android phone: Settings → Security → Allow Unknown Sources
-3. Open the downloaded `.apk` file to install
-4. Done! PetAid will appear in your app drawer
-
----
-
-## Build Production Android (Google Play AAB)
-
-```bash
-eas build --platform android --profile production
-```
-
-- Produces an `.aab` (Android App Bundle) for Google Play Store submission
-- Requires a Google Play Developer account ($25 one-time fee)
-
----
-
-## Build iOS (TestFlight)
-
-```bash
-eas build --platform ios --profile preview
-```
-
-**Requirements:**
-- Apple Developer account ($99/year) at https://developer.apple.com
-- During `eas build`, you'll be prompted to log in with your Apple ID
-- EAS handles code signing automatically
-
-### Install on iOS via TestFlight
-1. Complete the EAS build
-2. Run: `eas submit --platform ios`
-3. In App Store Connect, go to TestFlight
-4. Add your Apple ID as an internal tester
-5. Download **TestFlight** app on your iPhone
-6. Accept the invitation and install PetAid
-
----
-
-## Run Locally (Expo Go — fastest testing)
-
-No build needed. Just:
-```bash
-cd PetAid
 npm install
-npx expo start
+npx expo start      # scan the code with Expo Go, or press w for the web
 ```
-Scan the QR code with **Expo Go** (free app on App Store / Play Store).
 
----
+## Android release
 
-## Quick Reference
+You need JDK 17 and the Android SDK, with `ANDROID_HOME` set.
 
-| Command | Result |
-|---------|--------|
-| `npx expo start` | Live preview via Expo Go |
-| `eas build --platform android --profile preview` | APK download link |
-| `eas build --platform android --profile production` | Google Play AAB |
-| `eas build --platform ios --profile preview` | TestFlight IPA |
-| `eas submit --platform ios` | Submit to TestFlight |
+### 1. Set the upload key (once)
 
----
+Google Play only accepts updates signed with the same upload key as the first release. Keep the key and its passwords out of this repository, and keep a copy somewhere safe.
 
-## Update EAS Project ID
+Put these lines in `~/.gradle/gradle.properties`:
 
-Before building, link to your Expo project:
+```
+PETAID_UPLOAD_STORE_FILE=/full/path/to/petaid-upload.jks
+PETAID_UPLOAD_STORE_PASSWORD=...
+PETAID_UPLOAD_KEY_ALIAS=petaid-upload
+PETAID_UPLOAD_KEY_PASSWORD=...
+```
+
+To make a new key:
+
 ```bash
-eas init
+keytool -genkeypair -keystore petaid-upload.jks -alias petaid-upload -keyalg RSA -keysize 4096 -validity 10950
 ```
-This updates the `projectId` in `app.json` automatically.
+
+### 2. Raise the version
+
+In `app.json`, raise `android.versionCode` by at least one for every upload. `version` is the number people see.
+
+### 3. Build
+
+```bash
+npm run build:android
+```
+
+| File | Use |
+|------|-----|
+| `android/app/build/outputs/bundle/release/app-release.aab` | Upload to Google Play |
+| `android/app/build/outputs/apk/release/app-release.apk` | Install on a phone to test |
+
+`android/` is made from `app.json` each time, so do not edit it. `plugins/withReleaseSigning.js` adds the signing setup. Without the four lines above, the build uses the debug key, and Google Play rejects it.
+
+### 4. Publish
+
+The listing text and form answers are in [store/listing.md](store/listing.md), and the privacy policy is in [store/privacy.md](store/privacy.md).
+
+A personal Play Console account made after 13 November 2023 must first run a closed test with at least 12 testers for 14 days in a row ([Google's rule](https://support.google.com/googleplay/android-developer/answer/14151465)).
+
+## Build with Expo's servers instead
+
+```bash
+npm install -g eas-cli
+eas login
+eas init
+eas build -p android --profile production   # AAB for Google Play
+eas build -p android --profile preview      # APK
+eas build -p ios --profile production       # needs an Apple Developer account
+```
+
+Expo signs with a key it keeps for you. To keep updating an app that you first published with your own key, run `eas credentials` and give it that key.

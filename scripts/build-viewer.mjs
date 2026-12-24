@@ -1,6 +1,6 @@
 /**
- * Bundles the 3D viewer (three.js, the models and viewer/*.js) into one HTML
- * string, so the models work with no network.
+ * Bundles the 3D viewer (three.js, viewer/*.js and the first aid kit) into
+ * one HTML string, so it works with no network. The app sends it each pet's model.
  *
  *   npm run build:viewer
  */

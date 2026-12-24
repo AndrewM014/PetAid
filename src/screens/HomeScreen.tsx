@@ -1,44 +1,18 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Choices, Heading, Icon, useLevelColours } from '../components/ui';
-import { GUIDES, searchGuides } from '../data/guides';
-import type { Guide, Level, SceneSpec, Species } from '../data/types';
+import { PetPicture } from '../components/PetPicture';
+import { SearchBox } from '../components/SearchBox';
+import { Heading, Icon, useLevelColours } from '../components/ui';
+import { guidesFor, searchGuides } from '../data/guides';
+import { bodyMap, findPet, PETS } from '../data/pets';
+import type { Guide, Level, SceneSpec } from '../data/types';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { useAppState } from '../state/AppState';
 import { GAP, MAX_WIDTH, ROUND, TYPE, useTheme } from '../theme/theme';
 import ModelStage from '../viewer/ModelStage';
-
-/** Places on the pet that open the guide people usually need there. */
-const BODY_MAP: Record<Species, SceneSpec> = {
-  dog: {
-    pose: 'stand',
-    view: 'full',
-    marks: [
-      { at: 'mouth', label: 'Choking', id: 'choking', below: true },
-      { at: 'eye', label: 'Eye', id: 'eye-injury' },
-      { at: 'shoulders', label: 'Not breathing', id: 'cpr' },
-      { at: 'bellySide', label: 'Belly', id: 'bloat' },
-      { at: 'paw', label: 'Bleeding', id: 'bleeding', below: true },
-    ],
-  },
-  cat: {
-    pose: 'stand',
-    view: 'full',
-    marks: [
-      { at: 'mouth', label: 'Choking', id: 'choking', below: true },
-      { at: 'eye', label: 'Eye', id: 'eye-injury' },
-      { at: 'shoulders', label: 'Not breathing', id: 'cpr' },
-      { at: 'flank', label: 'Burn', id: 'burns' },
-      { at: 'paw', label: 'Bleeding', id: 'bleeding' },
-    ],
-  },
-};
-
-/** The whole search box shows focus, so the browser's inner outline is not needed. */
-const NO_OUTLINE = Platform.OS === 'web' ? ({ outlineWidth: 0 } as object) : null;
 
 const GROUPS: { level: Level; title: string }[] = [
   { level: 'emergency', title: 'Emergency: act now' },
@@ -51,14 +25,18 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { species, setSpecies } = useAppState();
+  const { petId, shortlist, setPet } = useAppState();
+  const pet = findPet(petId);
   const [query, setQuery] = useState('');
-  const [typing, setTyping] = useState(false);
 
   const openGuide = useCallback((id: string) => navigation.navigate('Guide', { id }), [navigation]);
-  const scene = useMemo(() => ({ ...BODY_MAP[species], model: species }), [species]);
+  const guides = useMemo(() => guidesFor(pet), [pet]);
+  const scene = useMemo(
+    (): SceneSpec & { model: string } => ({ pose: 'stand', view: 'full', model: pet.id, marks: bodyMap(pet, guides.map((g) => g.id)) }),
+    [pet, guides],
+  );
   const searching = query.trim() !== '';
-  const found = searching ? searchGuides(query, species) : GUIDES.filter((g) => g.species.includes(species));
+  const found = searching ? searchGuides(query, pet) : guides;
 
   return (
     <ScrollView
@@ -68,32 +46,36 @@ export default function HomeScreen() {
     >
       <View style={[styles.page, { paddingTop: insets.top + GAP.l }]}>
         <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>What’s wrong?</Text>
-        <Choices
-          label="Your pet"
-          value={species}
-          onChange={setSpecies}
-          options={[{ value: 'dog', label: 'Dog', icon: 'dog-side' }, { value: 'cat', label: 'Cat', icon: 'cat' }]}
-        />
-        <View style={[styles.search, { backgroundColor: t.surface, borderColor: typing ? t.accent : t.line }]}>
-          <Icon name="magnify" color={t.textSoft} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search, such as chocolate or limping"
-            placeholderTextColor={t.textSoft}
-            accessibilityLabel="Search the guides"
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
-            autoCorrect={false}
-            returnKeyType="search"
-            style={[TYPE.body, styles.input, NO_OUTLINE, { color: t.text }]}
-          />
-          {searching ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={12} onPress={() => setQuery('')}>
-              <Icon name="close-circle" color={t.textSoft} />
-            </Pressable>
-          ) : null}
+        <View accessibilityRole="tablist" accessibilityLabel="Your pet" style={styles.pets}>
+          {shortlist.map((id) => {
+            const on = id === pet.id;
+            const option = findPet(id);
+            return (
+              <Pressable
+                key={id}
+                onPress={() => setPet(id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                aria-selected={on}
+                accessibilityLabel={option.name}
+                style={[styles.pet, { backgroundColor: on ? t.surface : t.accentSoft, borderColor: on ? t.accent : t.accentSoft }]}
+              >
+                <PetPicture id={id} size={52} />
+                <Text numberOfLines={1} style={[TYPE.small, { color: t.text, fontFamily: TYPE.strong.fontFamily }]}>{option.name}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={() => navigation.navigate('Pets')}
+            accessibilityRole="button"
+            accessibilityLabel={`Choose another pet from ${PETS.length}`}
+            style={({ pressed }) => [styles.pet, { backgroundColor: t.accent, borderColor: t.accent, opacity: pressed ? 0.8 : 1 }]}
+          >
+            <View style={styles.more}><Icon name="paw" size={30} color={t.onAccent} /></View>
+            <Text numberOfLines={1} style={[TYPE.small, { color: t.onAccent, fontFamily: TYPE.strong.fontFamily }]}>All {PETS.length}</Text>
+          </Pressable>
         </View>
+        <SearchBox value={query} onChange={setQuery} label="Search the guides" placeholder="Search, such as bleeding or not eating" />
 
         {searching ? null : (
           <View style={[styles.stage, { backgroundColor: t.stage }]}>
@@ -102,7 +84,7 @@ export default function HomeScreen() {
               active={focused}
               turnable={false}
               onMark={openGuide}
-              label={`3D ${species}. Tap a label to open that guide.`}
+              label={`3D model, ${pet.name}. Tap a label to open that guide.`}
             />
           </View>
         )}
@@ -120,7 +102,7 @@ export default function HomeScreen() {
             ) : null}
           </View>
         ) : (
-          GROUPS.map(({ level, title }) => (
+          GROUPS.filter(({ level }) => found.some((g) => g.level === level)).map(({ level, title }) => (
             <View key={level} style={styles.group}>
               <Heading>{title}</Heading>
               {found.filter((g) => g.level === level).map((guide) => (
@@ -162,11 +144,9 @@ function GuideRow({ guide, onPress }: { guide: Guide; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: GAP.l, gap: GAP.l },
-  search: {
-    flexDirection: 'row', alignItems: 'center', gap: GAP.s, minHeight: 52,
-    borderRadius: ROUND.m, borderWidth: 1, paddingHorizontal: GAP.m,
-  },
-  input: { flex: 1, minHeight: 48 },
+  pets: { flexDirection: 'row', gap: GAP.s },
+  pet: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: ROUND.m, borderWidth: 2, paddingVertical: GAP.s, paddingHorizontal: 2 },
+  more: { height: 52, justifyContent: 'center' },
   stage: { height: 320, borderRadius: ROUND.m, overflow: 'hidden' },
   group: { gap: GAP.s, marginTop: GAP.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: GAP.m, borderRadius: ROUND.m, padding: GAP.m },

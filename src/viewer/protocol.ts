@@ -1,7 +1,7 @@
-import type { SceneSpec, Species } from '../data/types';
+import type { SceneSpec } from '../data/types';
 import type { Theme } from '../theme/theme';
 
-export type ViewerScene = (SceneSpec & { model: Species }) | { model: 'kit' };
+export type ViewerScene = (SceneSpec & { model: string }) | { model: 'kit' };
 
 export interface StageProps {
   scene: ViewerScene;

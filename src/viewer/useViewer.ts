@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '../theme/theme';
+import { readModel } from './modelFile';
 import { messagesFor, parseFromViewer, type StageProps } from './protocol';
 
 export type StageStatus = 'loading' | 'shown' | 'failed';
@@ -22,7 +23,28 @@ export function useViewer(props: StageProps, post: (json: string) => void) {
   useEffect(() => { if (ready) post(turnableJson); }, [ready, post, turnableJson]);
   useEffect(() => { if (ready) post(awakeJson); }, [ready, post, awakeJson]);
   useEffect(() => { if (ready) post(playJson); }, [ready, post, playJson]);
-  useEffect(() => { if (ready) post(showJson); }, [ready, post, showJson]);
+  const model = props.scene.model;
+  const sent = useRef(new Set<string>());
+  useEffect(() => {
+    if (!ready) return;
+    if (model === 'kit' || sent.current.has(model)) {
+      post(showJson);
+      return;
+    }
+    let wanted = true;
+    readModel(model)
+      .then((data) => {
+        if (!wanted) return;
+        sent.current.add(model);
+        post(JSON.stringify({ app: 'petaid', type: 'model', name: model, data }));
+        post(showJson);
+      })
+      .catch((error) => {
+        console.warn(`3D model: ${error}`);
+        if (wanted) setStatus('failed');
+      });
+    return () => { wanted = false; };
+  }, [ready, post, showJson, model]);
 
   const lastReset = useRef(resetKey);
   useEffect(() => {
@@ -46,6 +68,7 @@ export function useViewer(props: StageProps, post: (json: string) => void) {
   );
 
   const restart = useCallback(() => {
+    sent.current.clear();
     setReady(false);
     setStatus('loading');
   }, []);

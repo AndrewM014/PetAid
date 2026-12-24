@@ -1,4 +1,4 @@
-import type { Guide, Source, Species, Step, Video } from './types';
+import type { Guide, Source, Step, Video } from '../types';
 
 const SOURCE = {
   redCrossCpr: { name: 'American Red Cross: dog CPR', url: 'https://www.redcross.org/take-a-class/resources/learn-pet-first-aid/dog/cpr' },
@@ -28,8 +28,8 @@ const SOURCE = {
 const VIDEO = {
   cprDog: { id: 'KqClwoUrgZA', title: 'Learn to perform CPR on a dog in 5 minutes', channel: 'Dr. Erica Tinson, on T Revée', seconds: 297 },
   cprBoth: { id: 'gc8RaeQ5g5o', title: 'How to perform CPR on pets, with a beat to follow', channel: 'Twin Trees Vet', seconds: 81 },
-  chokingDog: { id: 'gT_vNktCbyw', title: 'How to help a choking dog', channel: 'First Aid for Life', seconds: 184, species: 'dog' },
-  chokingCat: { id: 'v_wsV8ADwvs', title: 'Choking cat: what to do', channel: 'First Aid for Life', seconds: 151, species: 'cat' },
+  chokingDog: { id: 'gT_vNktCbyw', title: 'How to help a choking dog', channel: 'First Aid for Life', seconds: 184, kinds: ['dog'] },
+  chokingCat: { id: 'v_wsV8ADwvs', title: 'Choking cat: what to do', channel: 'First Aid for Life', seconds: 151, kinds: ['cat'] },
   poison: { id: 'ke5rSgBQmvY', title: 'Dog poisoning first aid', channel: 'Australia Wide First Aid', seconds: 97 },
   heat: { id: 'Uf1hsbSnhHo', title: 'Heatstroke first aid for dogs', channel: 'PDSA', seconds: 74 },
   paw: { id: 'YgvsTAPkwEc', title: 'Pet first aid: paw bandage', channel: 'Colorado State University Veterinary Medicine', seconds: 195 },
@@ -64,14 +64,14 @@ const COMPRESSIONS: Step = {
   },
 };
 
-export const GUIDES: Guide[] = [
+export const DOG_AND_CAT_GUIDES: Guide[] = [
   {
     id: 'cpr',
     title: 'Not breathing',
     sees: 'Collapsed, no response, chest not moving',
     icon: 'heart-pulse',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Shout for someone to phone a vet on speaker while you start.',
     words: 'cpr collapsed unconscious heart stopped dead resuscitation',
     signs: ['No response to your voice or a touch', 'No chest movement, or only odd gasps', 'Gums pale, grey or blue', 'Limp body'],
@@ -116,7 +116,7 @@ export const GUIDES: Guide[] = [
     sees: 'Pawing at the mouth, struggling for air',
     icon: 'food-drumstick-off',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet as soon as you cannot get the object out.',
     words: 'airway stuck throat bone toy ball gagging heimlich',
     signs: ['Struggling to breathe in', 'Pawing at the mouth and panicking', 'Blue or grey gums or tongue', 'Collapse'],
@@ -170,7 +170,7 @@ export const GUIDES: Guide[] = [
     sees: 'Heavy panting, drooling, wobbly in the heat',
     icon: 'thermometer-high',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Start cooling first. Phone a vet while you do it.',
     words: 'hot car overheating sun heat summer temperature',
     signs: ['Heavy, noisy panting', 'Thick drool', 'Bright red gums', 'Wobbling, vomiting or confusion', 'Collapse or a seizure'],
@@ -216,7 +216,7 @@ export const GUIDES: Guide[] = [
     sees: 'Ate or licked something harmful',
     icon: 'bottle-tonic-skull',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet or poison line now. Do not wait for signs.',
     words: 'toxic chocolate grapes raisins xylitol lily lilies antifreeze onion medicine tablets bleach rat',
     signs: ['Vomiting or diarrhoea', 'Drooling', 'Shaking or a seizure', 'Wobbling or weakness', 'Often no signs at all in the first hours'],
@@ -260,7 +260,7 @@ export const GUIDES: Guide[] = [
     sees: 'A cut or wound that is bleeding',
     icon: 'bandage',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet at once if blood spurts or does not slow down.',
     words: 'cut wound blood paw claw nail bite gash bandage laceration',
     signs: ['Blood that spurts or soaks through a cloth', 'Pale gums, cold ears or feet', 'Weakness or collapse', 'A swollen belly or bruising, which can mean bleeding inside'],
@@ -303,7 +303,7 @@ export const GUIDES: Guide[] = [
     sees: 'Shaking, stiff or paddling, not aware of you',
     icon: 'lightning-bolt',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet if it lasts over 2 minutes, or if it is the second in 24 hours.',
     words: 'fit fitting epilepsy convulsion twitching shaking',
     signs: ['Falls over and goes stiff', 'Legs paddle or jerk', 'Drools, wees or poos', 'Does not know you are there'],
@@ -345,7 +345,7 @@ export const GUIDES: Guide[] = [
     sees: 'Trying to be sick but nothing comes up',
     icon: 'stomach',
     level: 'emergency',
-    species: ['dog'],
+    kinds: ['dog'],
     call: 'Phone a vet now. There is no home treatment.',
     words: 'bloat gdv twisted stomach retching gastric torsion',
     signs: ['Retching with nothing coming up', 'Tight or swollen belly, though it is not always easy to see', 'Restless, pacing and panting', 'Drooling', 'Pale gums or collapse'],
@@ -379,7 +379,7 @@ export const GUIDES: Guide[] = [
     sees: 'Pulled from water, coughing or limp',
     icon: 'waves',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Every pet that nearly drowned needs a vet, even if they seem fine.',
     words: 'water pool pond sea river swim submerged',
     signs: ['Coughing or noisy breathing', 'Blue or grey gums', 'Vomiting water', 'Limp or unconscious'],
@@ -419,7 +419,7 @@ export const GUIDES: Guide[] = [
     sees: 'Sudden pain and swelling, often on the leg or face',
     icon: 'snake',
     level: 'emergency',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Go to a vet now. Phone on the way so they can prepare.',
     words: 'venom viper adder rattlesnake cobra fang antivenom',
     signs: ['One or two small puncture marks', 'Fast swelling', 'Pain, shaking or drooling', 'Weakness or collapse'],
@@ -454,7 +454,7 @@ export const GUIDES: Guide[] = [
     sees: 'Hot liquid, fire, chemicals or an electric cable',
     icon: 'fire',
     level: 'urgent',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet for any burn, whatever its size.',
     words: 'scald hot water oil electric shock chemical fire stove',
     signs: ['Red or raw skin', 'Singed or missing fur', 'Blisters', 'Pain when touched'],
@@ -496,7 +496,7 @@ export const GUIDES: Guide[] = [
     sees: 'Not using a leg, or hit by a car',
     icon: 'bone',
     level: 'urgent',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet before you move them.',
     words: 'fracture leg limp car accident fell hit spine back',
     signs: ['Will not put weight on a leg', 'A leg at an odd angle', 'Swelling and strong pain', 'Pale gums, which can mean shock or bleeding inside'],
@@ -538,7 +538,7 @@ export const GUIDES: Guide[] = [
     sees: 'Squinting, red or cloudy eye',
     icon: 'eye',
     level: 'urgent',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet today. If the eye is bulging out, go now.',
     words: 'scratch poke chemical splash bulging popped out red cloudy',
     signs: ['Eye held shut or squinting', 'Rubbing or pawing at it', 'Red, cloudy or weeping', 'Bumping into things'],
@@ -578,7 +578,7 @@ export const GUIDES: Guide[] = [
     sees: 'Sudden yelp, swelling on the face or paw',
     icon: 'bee',
     level: 'watch',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone at once for trouble breathing, a swollen face or a sting in the mouth.',
     words: 'insect allergy allergic anaphylaxis spider ant hornet',
     signs: ['Pawing at one spot', 'A small swelling', 'Emergency: swollen face, hives, vomiting, weakness or trouble breathing'],
@@ -613,7 +613,7 @@ export const GUIDES: Guide[] = [
     sees: 'A one-minute check of gums, breathing and pulse',
     icon: 'stethoscope',
     level: 'watch',
-    species: ['dog', 'cat'],
+    kinds: ['dog', 'cat'],
     call: 'Phone a vet if any result is outside the normal range.',
     words: 'vital signs normal temperature pulse heart rate gums breathing capillary refill',
     signs: ['Pale, blue, grey or bright red gums', 'Fast or laboured breathing at rest', 'Pulse much faster or slower than normal', 'Hard to wake'],
@@ -652,25 +652,3 @@ export const GUIDES: Guide[] = [
     sources: [SOURCE.redCrossDogVitals, SOURCE.redCrossCatVitals],
   },
 ];
-
-export function findGuide(id: string): Guide | undefined {
-  return GUIDES.find((guide) => guide.id === id);
-}
-
-/** The step as it reads for this species. */
-export function stepFor(step: Step, species: Species): Step {
-  return species === 'cat' && step.cat ? { ...step, ...step.cat } : step;
-}
-
-export function videosFor(guide: Guide, species: Species): Video[] {
-  return guide.videos.filter((video) => !video.species || video.species === species);
-}
-
-export function searchGuides(text: string, species: Species): Guide[] {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return GUIDES.filter((guide) => {
-    if (!guide.species.includes(species)) return false;
-    const haystack = [guide.title, guide.sees, guide.words, ...guide.signs].join(' ').toLowerCase();
-    return words.every((word) => haystack.includes(word));
-  });
-}

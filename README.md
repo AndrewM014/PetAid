@@ -1,13 +1,14 @@
 # PetAid
 
-First aid for dogs and cats, one step at a time, on 3D models. Built with Expo (React Native) for Android, iOS and the web.
+First aid for 64 kinds of pet, one step at a time, on 3D models. Built with Expo (React Native) for Android, iOS and the web.
 
-- **14 guides:** not breathing, choking, heatstroke, poisoning, bleeding, seizure, bloat (dogs), drowning, snake bite, burns, broken bone, eye injury, stings, and a check of breathing, pulse and gums.
-- **A 3D scene for every step**, for both dog and cat. Drag to turn, pinch to zoom.
-- **YouTube videos** in every guide.
+- **64 pets in ten care groups:** dogs, cats, small mammals, pet birds, poultry, reptiles, amphibians, fish, spiders and other invertebrates, horses and farm pets.
+- **62 guides.** Each group has its own, because what helps a dog can harm a bird.
+- **A 3D scene for every step**, on a model of the chosen pet. Drag to turn, pinch to zoom.
+- **YouTube videos** for nearly every guide.
 - **Tools:** a CPR beat that counts 30 pushes and 2 breaths, and a timer for seizures, cooling and rinsing.
 - **Call vet** on every step, using the number saved on the phone, plus pet poison lines.
-- **First aid kit** checklist.
+- **First aid kit** checklist for the chosen pet.
 
 Guides and 3D models work with no connection. Videos, the map search and source links need one. The app has no account, no server and no tracking.
 
@@ -27,23 +28,32 @@ See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) for store builds.
 
 | Path | What it holds |
 |------|---------------|
-| `src/data/guides.ts` | Every guide: steps, warnings, scenes, videos and sources |
+| `src/data/pets.json` | Every pet, its care group and the marks on its 3D model |
+| `src/data/guides/` | Every guide: steps, warnings, scenes, videos and sources |
 | `src/data/help.ts` | Poison lines and the kit list |
 | `src/screens/`, `src/components/` | The app |
 | `src/theme/theme.ts` | Colours (light and dark), type and spacing |
 | `src/viewer/` | Shows the 3D page in a WebView, or an iframe on the web |
 | `viewer/` | The 3D page itself, in three.js |
-| `assets/models/` | The dog, cat and first aid kit |
+| `assets/models/` | One small 3D model per pet, and the first aid kit |
+| `assets/pets/` | The pictures in the pet picker |
+| `store/` | Google Play listing text and the privacy policy |
 
 ### Change a guide
 
-Edit `src/data/guides.ts`. Each step names its scene: a pose, a camera view, effects and labels. The type checker rejects names that do not exist. A step can carry `cat` overrides where cats need different care.
+Edit the group's file in `src/data/guides/`. Each step names its scene: a pose, a camera view, effects and labels. The type checker rejects names that do not exist. `kinds` lists the care groups a guide is for, and `only` limits it to certain pets. A step can carry `cat` overrides where cats need different care.
 
 ### Change the 3D scenes
 
-Edit `viewer/`, then run `npm run build:viewer`. It packs three.js and the models into `src/viewer/viewerHtml.generated.ts`, so the app never loads them from the network. Commit the result.
+Edit `viewer/`, then run `npm run build:viewer`. It packs three.js into `src/viewer/viewerHtml.generated.ts`, so the app never loads it from the network. Commit the result.
 
-`npm run build:models <folder>` remakes `dog.glb` and `cat.glb` from the original `ShibaInu.gltf` and `Fox.gltf`.
+### Add a pet
+
+1. Add it to `src/data/pets.json`. The marks (`eye`, `nose`, `body` and so on) are `[height, forward]` on the original model.
+2. Run `npm run build:models <folder with the original .glb files> <pet id>`, then `npm run build:viewer`.
+3. Run `npm run build:pictures` for the pet picker.
+
+Only the dog and cat have a skeleton (`scripts/rig-models.py`), so only they can lie on their side.
 
 ## Credits
 

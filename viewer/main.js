@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Animal } from './animal.js';
 import { createEffects } from './effects.js';
-import dogFile from '../assets/models/dog.glb';
-import catFile from '../assets/models/cat.glb';
+import pets from '../src/data/pets.json';
 import kitFile from '../assets/models/first-aid-kit.glb';
 
 /** Where the camera looks (an anchor) and from where, in degrees and metres. */
@@ -45,7 +46,13 @@ controls.minDistance = 2.6;
 controls.maxDistance = 12;
 controls.maxPolarAngle = Math.PI * 0.52;
 
-scene.add(new THREE.HemisphereLight('#ffffff', '#9db4bd', 2.1));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 0.88;
+const room = new THREE.PMREMGenerator(renderer);
+scene.environment = room.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+room.dispose();
+scene.add(new THREE.HemisphereLight('#ffffff', '#9db4bd', 1.2));
 const sun = new THREE.DirectionalLight('#fff6e8', 2.4);
 sun.position.set(4.5, 7.5, 5);
 sun.castShadow = true;
@@ -63,13 +70,23 @@ ground.position.y = -0.09;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const loader = new GLTFLoader();
-const toBuffer = (bytes) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-const files = { dog: dogFile, cat: catFile, kit: kitFile };
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const PETS = Object.fromEntries(pets.map((pet) => [pet.id, pet]));
+const files = { kit: kitFile };
 const loaded = {};
+
+/** The app sends each pet's file as base64 the first time that pet is shown. */
+function addFile(name, base64) {
+  const text = atob(base64);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  files[name] = bytes;
+}
+
 function load(name) {
-  loaded[name] ??= loader.parseAsync(toBuffer(files[name]), '').then((gltf) => {
-    if (name !== 'kit') return new Animal(gltf, name);
+  if (!files[name]) throw new Error(`No file for ${name}`);
+  loaded[name] ??= loader.parseAsync(files[name].slice().buffer, '').then((gltf) => {
+    if (name !== 'kit') return new Animal(gltf, PETS[name]);
     gltf.scene.traverse((n) => {
       if (!n.isMesh) return;
       n.castShadow = n.receiveShadow = true;
@@ -79,6 +96,28 @@ function load(name) {
     return gltf.scene;
   });
   return loaded[name];
+}
+
+/** Camera for a still pet: close-ups are sized from the pet itself. */
+function stillView(animal, name) {
+  const { box, anchors, pet } = animal;
+  const size = box.getSize(new THREE.Vector3());
+  const middle = box.getCenter(new THREE.Vector3());
+  const whole = Math.max(size.y * 1.05, size.z, size.x) * 2.35;
+  const upright = size.y > size.z * 1.05;
+  const views = {
+    full: { target: middle, az: 48, el: pet.kind === 'invertebrate' ? 22 : 12, dist: whole },
+    head: { target: anchors.eye.point.clone().lerp(anchors.nose.point, 0.5), az: 46, el: 10, dist: whole * 0.52 },
+    chest: { target: anchors.chest.point.clone().lerp(middle, 0.4), az: 58, el: 12, dist: whole * 0.72 },
+    leg: { target: anchors.leg.point, az: 48, el: 12, dist: whole * 0.52 },
+    belly: { target: anchors.bellySide.point.clone().lerp(middle, 0.4), az: 68, el: 6, dist: whole * 0.72 },
+    hind: { target: anchors.thigh.point, az: 80, el: 10, dist: whole * 0.6 },
+    // Room for a carrier, a lamp or water around the pet.
+    wide: { target: middle, az: 44, el: 20, dist: whole * (upright ? 1.3 : 1.35) },
+  };
+  // The whole tank has to fit, so fish are never shown closer than this.
+  if (pet.kind === 'fish' && name === 'full') return views.wide;
+  return views[name];
 }
 
 let current = null;
@@ -152,7 +191,11 @@ async function show(spec) {
   const names = [...(spec.effects ?? [])];
   const moves = ['compress', 'breaths', 'panting', 'breathing', 'still'];
   const effects = createEffects(
-    [...(names.some((n) => moves.includes(n)) ? [] : ['breathing']), ...names.filter((n) => n !== 'still')],
+    [
+      ...(model.pet.perch && !names.some((n) => ['carrier', 'dish', 'cupped', 'towelWrap'].includes(n)) ? ['perch'] : []),
+      ...(['fish'].includes(model.pet.kind) && !names.includes('tank') ? ['tank'] : []),
+      ...(names.some((n) => moves.includes(n)) ? [] : ['breathing']), ...names.filter((n) => n !== 'still'),
+    ],
     { animal: model, anchors: model.anchors, pose: spec.pose, state: { bpm: 110, ...spec.options } },
   );
   effects.update(0);
@@ -176,9 +219,14 @@ async function show(spec) {
   });
   current = { animal: model, object: model.root, model: spec.model, pose: spec.pose, effects, marks };
 
-  const view = VIEWS[spec.pose][spec.view ?? 'full'];
-  const target = model.anchors[view.at].point.clone().add(new THREE.Vector3(...view.offset));
-  flyTo({ ...view, target, az: spec.turn ?? view.az }, first || changedPose);
+  let view;
+  if (model.rigged) {
+    view = VIEWS[spec.pose][spec.view === 'wide' ? 'full' : spec.view ?? 'full'];
+    view = { ...view, target: model.anchors[view.at].point.clone().add(new THREE.Vector3(...view.offset)) };
+  } else {
+    view = stillView(model, spec.view ?? 'full');
+  }
+  flyTo({ ...view, az: spec.turn ?? view.az }, first || changedPose);
   send({ type: 'shown' });
 }
 
@@ -261,6 +309,7 @@ function receive(event) {
     return;
   }
   if (!message || message.app !== 'petaid') return;
+  if (message.type === 'model') addFile(message.name, message.data);
   if (message.type === 'show') show(message.scene).catch((e) => send({ type: 'error', message: String(e) }));
   if (message.type === 'theme') {
     ground.material.color.set(message.ground);
@@ -287,6 +336,12 @@ canvas.addEventListener('webglcontextlost', () => send({ type: 'error', message:
 
 // Used by the render test to step to an exact moment.
 window.petaid = {
+  addFile,
+  /** Only the pet, for the pictures in the pet picker. */
+  bare() {
+    ground.visible = false;
+    if (current.effects) current.effects.parent.visible = false;
+  },
   current: () => current,
   show,
   frame(time) {

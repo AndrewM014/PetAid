@@ -9,7 +9,8 @@ import { dial, open } from '../components/links';
 import { Stopwatch } from '../components/Stopwatch';
 import { Button, Choices, Heading, Icon, IconButton, levelText, Points, useLevelColours } from '../components/ui';
 import { VideoCard } from '../components/VideoCard';
-import { findGuide, stepFor, videosFor } from '../data/guides';
+import { findGuide, guideFits, stepFor, videosFor } from '../data/guides';
+import { findPet, PETS } from '../data/pets';
 import type { Guide } from '../data/types';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import { useAppState } from '../state/AppState';
@@ -40,8 +41,8 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const focused = useIsFocused();
-  const { species: chosen, vet } = useAppState();
-  const species = guide.species.includes(chosen) ? chosen : guide.species[0];
+  const { petId, vet } = useAppState();
+  const pet = guideFits(guide, findPet(petId)) ? findPet(petId) : PETS.find((p) => guideFits(guide, p)) ?? PETS[0];
   const [tab, setTab] = useState<Tab>('steps');
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -49,10 +50,10 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const scroll = useRef<ScrollView>(null);
 
-  const step = stepFor(guide.steps[index], species);
-  const videos = videosFor(guide, species);
+  const step = stepFor(guide.steps[index], pet);
+  const videos = videosFor(guide, pet);
   const colours = useLevelColours(guide.level);
-  const scene = useMemo(() => ({ ...step.scene, model: species }), [step.scene, species]);
+  const scene = useMemo(() => ({ ...step.scene, model: pet.id }), [step.scene, pet.id]);
   const last = index === guide.steps.length - 1;
   const wide = width >= 900;
   const stageHeight = Math.round(Math.min(360, Math.max(220, height * 0.36)));
@@ -70,7 +71,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
         active={focused}
         playing={playing}
         resetKey={resetKey}
-        label={`3D model of a ${species}: ${step.title}`}
+        label={`3D model, ${pet.name}: ${step.title}`}
       />
       <View style={styles.stageButtons}>
         <IconButton style={{ borderWidth: 1, borderColor: t.line }} icon={playing ? 'pause' : 'play'} label={playing ? 'Pause the model' : 'Play the model'} onPress={() => setPlaying(!playing)} />
@@ -86,7 +87,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
           key={s.title}
           onPress={() => setIndex(i)}
           accessibilityRole="button"
-          accessibilityLabel={`Go to step ${i + 1}: ${stepFor(s, species).title}`}
+          accessibilityLabel={`Go to step ${i + 1}: ${stepFor(s, pet).title}`}
           accessibilityState={{ selected: i === index }}
           hitSlop={{ top: 14, bottom: 14 }}
           style={[styles.bar, { backgroundColor: i <= index ? t.accent : t.line }]}
@@ -99,7 +100,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
     <View style={[styles.screen, { backgroundColor: t.background, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <IconButton icon="arrow-left" label="Back to all guides" onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs', { screen: 'Home' }))} />
-        <Text accessibilityRole="header" numberOfLines={1} style={[TYPE.title, styles.headerTitle, { color: t.text }]}>{guide.title}</Text>
+        <Text accessibilityRole="header" numberOfLines={2} style={[TYPE.heading, styles.headerTitle, { color: t.text }]}>{guide.title}</Text>
         <Text style={[TYPE.small, styles.level, { backgroundColor: colours.soft, color: colours.text }]}>{levelText(guide.level)}</Text>
       </View>
 
@@ -136,7 +137,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
                     <Points kind="plain" items={guide.after} />
                   </View>
                 ) : null}
-                <VideoCard compact video={videos[0]} />
+                {videos[0] ? <VideoCard compact video={videos[0]} /> : null}
               </>
             ) : null}
 
@@ -168,6 +169,9 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
             {tab === 'videos' ? (
               <>
                 {videos.map((video) => <VideoCard key={video.id} video={video} />)}
+                {videos.length === 0 ? (
+                  <Text style={[TYPE.body, { color: t.text }]}>We have not found a good video for this pet yet. Follow the steps and phone a vet.</Text>
+                ) : null}
                 <Text style={[TYPE.small, { color: t.textSoft }]}>
                   Videos open in YouTube and need a connection. The people who made them are not part of PetAid. If a video and a vet disagree, follow the vet.
                 </Text>
