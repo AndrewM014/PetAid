@@ -37,5 +37,13 @@ export async function open(url: string) {
   }
 }
 
+export async function writeTo(address: string, subject: string) {
+  try {
+    await Linking.openURL(`mailto:${address}?subject=${encodeURIComponent(subject)}`);
+  } catch {
+    tell('No email app opened', `Write to ${address}.`);
+  }
+}
+
 export const NEARBY_VETS = 'https://www.google.com/maps/search/?api=1&query=emergency+vet+near+me';
 export const videoUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;

@@ -15,6 +15,7 @@
     "build:viewer": "node scripts/build-viewer.mjs",
     "build:models": "node scripts/build-models.mjs",
     "web": "expo start --web",
+    "build:support": "node scripts/build-support.mjs",
     "typecheck": "tsc --noEmit",
     "build:pictures": "node scripts/build-pictures.mjs"
   },

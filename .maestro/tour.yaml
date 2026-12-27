@@ -78,3 +78,15 @@ appId: com.petaid
     optional: true
 - takeScreenshot: 8-goldfish
 - assertNotVisible: "The 3D model did not open.*"
+- tapOn: "Help and about"
+- extendedWaitUntil:
+    visible: "Does PetAid replace a vet.*"
+    timeout: 20000
+- tapOn: "Does PetAid replace a vet.*"
+- extendedWaitUntil:
+    visible: "No. It helps you in the minutes before.*"
+    timeout: 10000
+- takeScreenshot: 9-help
+- scrollUntilVisible:
+    element: "Privacy policy"
+    timeout: 60000

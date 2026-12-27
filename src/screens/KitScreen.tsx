@@ -3,9 +3,9 @@ import React, { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AdBanner } from '../ads/AdBanner';
-import { askConsent, changeChoices, useAds } from '../ads/ads';
-import { tell } from '../components/links';
-import { Button, Icon } from '../components/ui';
+import { AdChoices } from '../ads/AdChoices';
+import { askConsent } from '../ads/ads';
+import { Icon } from '../components/ui';
 import { kitFor } from '../data/help';
 import { findPet } from '../data/pets';
 import { useAppState } from '../state/AppState';
@@ -18,7 +18,6 @@ export default function KitScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const { choices } = useAds();
   const { kit, petId, toggleKit } = useAppState();
   const pet = findPet(petId);
   const items = kitFor(pet.kind);
@@ -75,13 +74,7 @@ export default function KitScreen() {
           </Text>
         </View>
         <AdBanner />
-        {choices ? (
-          <Button
-            kind="quiet"
-            label="Ad privacy choices"
-            onPress={() => changeChoices().catch(() => tell('Could not open your ad choices', 'Check your connection, then try again.'))}
-          />
-        ) : null}
+        <AdChoices />
       </View>
     </ScrollView>
   );

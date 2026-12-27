@@ -74,10 +74,10 @@ export default function VetScreen() {
 
           <View style={styles.group}>
             <Heading>Poison lines</Heading>
-            <Text style={[TYPE.body, { color: t.textSoft }]}>They tell you if what your pet ate is dangerous, and what to do next.</Text>
+            <Text style={[TYPE.body, { color: t.textSoft }]}>They tell you if what your pet ate is dangerous, and what to do next. In any other country, phone your nearest vet.</Text>
             {POISON_LINES.map((line) => (
               <Pressable
-                key={line.region}
+                key={line.phone}
                 onPress={() => dial(line.phone)}
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${line.name}, ${line.region}. ${line.note}`}

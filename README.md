@@ -9,6 +9,7 @@ First aid for 64 kinds of pet, one step at a time, on 3D models. Built with Expo
 - **Tools:** a CPR beat that counts 30 pushes and 2 breaths, and a timer for seizures, cooling and rinsing.
 - **Call vet** on every step, using the number saved on the phone, plus pet poison lines.
 - **First aid kit** checklist for the chosen pet.
+- **Help page** with common questions, the disclaimer, contact, privacy and credits.
 
 Guides and 3D models work with no connection. Videos, ads, the map search and source links need one. The app has no account and no server. Google AdMob shows ads on the kit page and at the end of the first page, never in a guide or on the vet page.
 
@@ -31,6 +32,7 @@ See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) for store builds.
 | `src/data/pets.json` | Every pet, its care group and the marks on its 3D model |
 | `src/data/guides/` | Every guide: steps, warnings, scenes, videos and sources |
 | `src/data/help.ts` | Poison lines and the kit list |
+| `src/data/about.ts` | Questions, disclaimer, contact and credits on the help page. Run `npm run build:support` after a change |
 | `src/screens/`, `src/components/` | The app |
 | `src/ads/` | The AdMob banner and the consent question. The web version has neither |
 | `src/theme/theme.ts` | Colours (light and dark), type and spacing |
@@ -38,7 +40,7 @@ See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) for store builds.
 | `viewer/` | The 3D page itself, in three.js |
 | `assets/models/` | One small 3D model per pet, and the first aid kit |
 | `assets/pets/` | The pictures in the pet picker |
-| `store/` | Google Play listing text and the privacy policy |
+| `store/` | Google Play listing text, the privacy policy and the public help page |
 
 ### Change a guide
 
