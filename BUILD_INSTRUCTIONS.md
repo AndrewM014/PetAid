@@ -73,6 +73,18 @@ TestFlight and the App Store need a paid [Apple Developer account](https://devel
 
 `ios/` is made from `app.json` each time, so do not edit it.
 
+## Ads
+
+The AdMob app IDs are in `app.json`, and the banner IDs in `src/ads/ads.ts`. They are not secrets. `npx expo start` uses Google's test ads, and so does a build made with `EXPO_PUBLIC_TEST_ADS=1` set.
+
+**Never tap a real ad in your own app.** Google can close the AdMob account for it. On your own phone, use a test build, or add the phone in AdMob under Settings > Test devices.
+
+Ads show only when Google's consent code allows them, which needs a published European regulations message for PetAid in AdMob, under Privacy & messaging. That message needs the web address of the privacy policy. Once the app is in a store, link the store page in AdMob under App settings, because Google limits ads until it has reviewed the app.
+
+`react-native-google-mobile-ads` stays at 16.3.4 while the app is on React Native 0.83 (Kotlin 2.1). Versions 16.4 to 17.0 do not compile with it, and later ones need React Native 0.86.
+
+Expo Go has no ads, because it does not contain Google's ad code.
+
 ## Automatic checks
 
 `.github/workflows/mobile.yml` builds both apps for every pull request, opens them on a simulated iPhone and Android phone, and keeps the pictures (`.maestro/tour.yaml`). It holds no keys and sends nothing to a store.

@@ -1,8 +1,11 @@
-import { useIsFocused } from '@react-navigation/native';
-import React from 'react';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import React, { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon } from '../components/ui';
+import { AdBanner } from '../ads/AdBanner';
+import { askConsent, changeChoices, useAds } from '../ads/ads';
+import { tell } from '../components/links';
+import { Button, Icon } from '../components/ui';
 import { kitFor } from '../data/help';
 import { findPet } from '../data/pets';
 import { useAppState } from '../state/AppState';
@@ -15,10 +18,22 @@ export default function KitScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
+  const { choices } = useAds();
   const { kit, petId, toggleKit } = useAppState();
   const pet = findPet(petId);
   const items = kitFor(pet.kind);
   const packed = items.filter((item) => kit.includes(item.id)).length;
+
+  // Packing a kit is not an emergency, so the consent question for ads waits for this page.
+  useFocusEffect(
+    useCallback(() => {
+      let here = true;
+      void askConsent(() => here);
+      return () => {
+        here = false;
+      };
+    }, []),
+  );
 
   return (
     <ScrollView style={{ backgroundColor: t.background, marginTop: insets.top }} contentContainerStyle={{ paddingBottom: GAP.xxl }}>
@@ -59,6 +74,14 @@ export default function KitScreen() {
             Leave out human painkillers. Paracetamol and ibuprofen can kill pets.
           </Text>
         </View>
+        <AdBanner />
+        {choices ? (
+          <Button
+            kind="quiet"
+            label="Ad privacy choices"
+            onPress={() => changeChoices().catch(() => tell('Could not open your ad choices', 'Check your connection, then try again.'))}
+          />
+        ) : null}
       </View>
     </ScrollView>
   );

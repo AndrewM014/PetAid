@@ -10,7 +10,7 @@ First aid for 64 kinds of pet, one step at a time, on 3D models. Built with Expo
 - **Call vet** on every step, using the number saved on the phone, plus pet poison lines.
 - **First aid kit** checklist for the chosen pet.
 
-Guides and 3D models work with no connection. Videos, the map search and source links need one. The app has no account, no server and no tracking.
+Guides and 3D models work with no connection. Videos, ads, the map search and source links need one. The app has no account and no server. Google AdMob shows ads on the kit page and at the end of the first page, never in a guide or on the vet page.
 
 > PetAid gives first aid until a vet can help. It does not replace a vet. Have a veterinary professional check the guides before you publish the app.
 
@@ -32,6 +32,7 @@ See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) for store builds.
 | `src/data/guides/` | Every guide: steps, warnings, scenes, videos and sources |
 | `src/data/help.ts` | Poison lines and the kit list |
 | `src/screens/`, `src/components/` | The app |
+| `src/ads/` | The AdMob banner and the consent question. The web version has neither |
 | `src/theme/theme.ts` | Colours (light and dark), type and spacing |
 | `src/viewer/` | Shows the 3D page in a WebView, or an iframe on the web |
 | `viewer/` | The 3D page itself, in three.js |
