@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const COLOURS = {
   glove: '#1f8a9b',
@@ -24,62 +23,6 @@ export function mesh(geometry, colour, extra) {
   return m;
 }
 
-function finger(length, radius) {
-  return new THREE.CapsuleGeometry(radius, length, 3, 7);
-}
-
-/**
- * A gloved hand. The palm faces -y, the fingers point to +z, the arm leaves
- * from the wrist at -z. `curl` bends the fingers down.
- */
-export function hand({ curl = 0.15, thumb = 0.7, mirror = false } = {}) {
-  const group = new THREE.Group();
-  const glove = material(COLOURS.glove);
-  const palm = mesh(new RoundedBoxGeometry(0.5, 0.2, 0.54, 2, 0.09), glove);
-  group.add(palm);
-  [-0.18, -0.06, 0.06, 0.18].forEach((x, i) => {
-    const joint = new THREE.Group();
-    joint.position.set(x, 0, 0.24);
-    joint.rotation.x = curl;
-    const length = [0.24, 0.32, 0.3, 0.2][i];
-    const base = mesh(finger(length, 0.062), glove);
-    base.rotation.x = Math.PI / 2;
-    base.position.z = length / 2;
-    joint.add(base);
-    const tip = new THREE.Group();
-    tip.position.z = length + 0.03;
-    tip.rotation.x = curl * 1.4;
-    const end = mesh(finger(length * 0.55, 0.055), glove);
-    end.rotation.x = Math.PI / 2;
-    end.position.z = length * 0.3;
-    tip.add(end);
-    joint.add(tip);
-    group.add(joint);
-  });
-  const thumbJoint = new THREE.Group();
-  thumbJoint.position.set(0.24, -0.02, -0.08);
-  thumbJoint.rotation.set(curl * 0.8, thumb, 0);
-  const thumbMesh = mesh(finger(0.3, 0.07), glove);
-  thumbMesh.rotation.x = Math.PI / 2;
-  thumbMesh.position.z = 0.2;
-  thumbJoint.add(thumbMesh);
-  group.add(thumbJoint);
-  const cuff = mesh(new THREE.CylinderGeometry(0.155, 0.17, 0.24, 10), COLOURS.cuff);
-  cuff.rotation.x = Math.PI / 2;
-  cuff.position.z = -0.34;
-  group.add(cuff);
-  if (mirror) group.scale.x = -1;
-  return group;
-}
-
-export function forearm(length = 1.5) {
-  const arm = mesh(new THREE.CylinderGeometry(0.13, 0.17, length, 9), '#e8ecef');
-  arm.position.y = length / 2;
-  const holder = new THREE.Group();
-  holder.add(arm);
-  return holder;
-}
-
 export function snake() {
   const group = new THREE.Group();
   const points = [];
@@ -89,19 +32,30 @@ export function snake() {
   }
   points.unshift(new THREE.Vector3(0, 0.34, 0.3), new THREE.Vector3(0, 0.2, 0.12));
   const curve = new THREE.CatmullRomCurve3(points);
-  const tube = new THREE.TubeGeometry(curve, 70, 0.1, 7);
+  const tube = new THREE.TubeGeometry(curve, 70, 0.1, 9);
   const position = tube.attributes.position;
   const centre = new THREE.Vector3();
   const v = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) {
-    const t = Math.floor(i / 8) / 70;
+    const t = Math.floor(i / 10) / 70;
     curve.getPointAt(Math.min(1, t), centre);
     const thin = t > 0.65 ? 1 - ((t - 0.65) / 0.35) * 0.85 : 1;
     v.fromBufferAttribute(position, i).sub(centre).multiplyScalar(thin).add(centre);
     position.setXYZ(i, v.x, v.y, v.z);
   }
-  group.add(mesh(tube, '#7d8f3f'));
-  const head = mesh(new THREE.OctahedronGeometry(0.17, 1), '#6d7d33');
+  group.add(mesh(tube, '#7d8f3f', { roughness: 0.5 }));
+  const still = position.array.slice();
+  /** A wave that runs down the body to the tail. */
+  group.slither = (time) => {
+    for (let i = 0; i < position.count; i++) {
+      const z = still[i * 3 + 2];
+      const loose = Math.min(1, Math.max(0, -z) * 0.7);
+      position.setX(i, still[i * 3] + Math.sin(time * 2.4 + z * 4.5) * 0.09 * loose);
+    }
+    position.needsUpdate = true;
+    tongue.scale.z = Math.max(0.01, Math.sin(time * 5) > 0.2 ? 1 : 0.05);
+  };
+  const head = mesh(new THREE.SphereGeometry(0.17, 16, 12), '#6d7d33');
   head.scale.set(0.95, 0.6, 1.35);
   head.position.set(0, 0.36, 0.42);
   group.add(head);

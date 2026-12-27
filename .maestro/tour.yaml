@@ -1,0 +1,71 @@
+# Opens the app and looks at the 3D model on the main screens.
+# maestro test .maestro/tour.yaml
+#
+# "Time for the 3D to draw" is never on the screen: waiting for it is a plain pause. A simulated phone
+# has no graphics chip, and Maestro takes a still loading screen for the end of an animation.
+appId: com.petaid
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "What’s wrong?"
+    timeout: 90000
+- extendedWaitUntil:
+    visible: "Time for the 3D to draw"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 1-home
+- scrollUntilVisible:
+    element: "Not breathing.*"
+    timeout: 40000
+- tapOn: "Not breathing.*"
+- extendedWaitUntil:
+    visible: "Call vet"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Time for the 3D to draw"
+    timeout: 20000
+    optional: true
+- takeScreenshot: 2-guide
+- tapOn: "Next"
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Time for the 3D to draw"
+    timeout: 10000
+    optional: true
+- takeScreenshot: 3-guide-step-3
+- tapOn: "Next"
+- extendedWaitUntil:
+    visible: "Time for the 3D to draw"
+    timeout: 10000
+    optional: true
+- takeScreenshot: 4-guide-step-4
+- assertNotVisible: "The 3D model did not open.*"
+- tapOn: "Back to all guides"
+- tapOn: "Kit.*"
+- extendedWaitUntil:
+    visible: "Time for the 3D to draw"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 5-kit
+- tapOn: "Call a vet.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 6-vet
+- tapOn: "First aid.*"
+- tapOn: "Choose another pet.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 7-pets
+- scrollUntilVisible:
+    element: "Goldfish"
+    timeout: 60000
+    speed: 70
+    visibilityPercentage: 60
+- tapOn: "Goldfish"
+- extendedWaitUntil:
+    visible: "Time for the 3D to draw"
+    timeout: 40000
+    optional: true
+- takeScreenshot: 8-goldfish
+- assertNotVisible: "The 3D model did not open.*"

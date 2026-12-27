@@ -59,6 +59,28 @@ The listing text and form answers are in [store/listing.md](store/listing.md), a
 
 A personal Play Console account made after 13 November 2023 must first run a closed test with at least 12 testers for 14 days in a row ([Google's rule](https://support.google.com/googleplay/android-developer/answer/14151465)).
 
+## iPhone and iPad
+
+You need a Mac with Xcode 26 and CocoaPods.
+
+```bash
+npx expo prebuild -p ios --clean
+npx expo run:ios --configuration Release            # the simulator, no account needed
+npx expo run:ios --configuration Release --device   # your own iPhone, with a free Apple ID in Xcode
+```
+
+TestFlight and the App Store need a paid [Apple Developer account](https://developer.apple.com/programs/). With one, open `ios/PetAid.xcworkspace`, choose your team under Signing, then Product > Archive. Raise `ios.buildNumber` in `app.json` for every upload.
+
+`ios/` is made from `app.json` each time, so do not edit it.
+
+## Automatic checks
+
+`.github/workflows/mobile.yml` builds both apps for every pull request, opens them on a simulated iPhone and Android phone, and keeps the pictures (`.maestro/tour.yaml`). It holds no keys and sends nothing to a store.
+
+## Change the 3D
+
+The 3D page is `viewer/`. Run `npm run build:viewer` after a change. `viewer/life.js` says how each kind of pet moves, `viewer/effects.js` has the treatments, and `viewer/hand.js` the hands.
+
 ## Build with Expo's servers instead
 
 ```bash

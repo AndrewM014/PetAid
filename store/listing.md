@@ -37,10 +37,10 @@ PetAid helps until a vet can. It does not replace a vet. If you are worried, pho
 
 **What's new** (500 at most)
 
-• 64 kinds of pet, from hamsters to horses, each with its own guides
-• New, realistic 3D models
-• A first aid kit list for your kind of pet
-• Clearer steps for dogs and cats
+• Every pet now moves: birds glance round, fish swim, horses swish their tails
+• Realistic hands show how to press, hold and bandage
+• Smoother steps, with the pet lying down as you go
+• Sharper on fast phones and smoother on old ones
 
 **Category:** Lifestyle. **Tags:** pets, first aid.
 

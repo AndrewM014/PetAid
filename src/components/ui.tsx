@@ -41,6 +41,8 @@ export function Button({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      // Without this, VoiceOver on iPhone reads the icon's character before the words.
+      accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
@@ -89,6 +91,7 @@ export function Choices<T extends string>({ value, options, onChange, label }: {
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="tab"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected: on }}
             aria-selected={on}
             style={[styles.choice, on && { backgroundColor: t.surface }]}

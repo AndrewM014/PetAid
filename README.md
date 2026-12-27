@@ -53,7 +53,7 @@ Edit `viewer/`, then run `npm run build:viewer`. It packs three.js into `src/vie
 2. Run `npm run build:models <folder with the original .glb files> <pet id>`, then `npm run build:viewer`.
 3. Run `npm run build:pictures` for the pet picker.
 
-Only the dog and cat have a skeleton (`scripts/rig-models.py`), so only they can lie on their side.
+Only the dog and cat have a skeleton (`scripts/rig-models.py`), so only they can lie on their side. `viewer/life.js` moves the others: check how a new pet looks round, and add a line for it there if its neck bends in the wrong place.
 
 ## Credits
 
