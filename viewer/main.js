@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Animal } from './animal.js';
+import { LAYERS } from './coat.js';
 import { createEffects } from './effects.js';
 import { prepareHand } from './hand.js';
+import { placeOf, Places } from './places.js';
 import pets from '../src/data/pets.json';
 import kitFile from '../assets/models/first-aid-kit.glb';
 import handFile from '../assets/viewer/hand.glb';
@@ -50,27 +51,17 @@ controls.maxPolarAngle = Math.PI * 0.52;
 
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 0.88;
-const room = new THREE.PMREMGenerator(renderer);
-scene.environment = room.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.55;
-room.dispose();
-scene.add(new THREE.HemisphereLight('#ffffff', '#9db4bd', 1.2));
-const sun = new THREE.DirectionalLight('#fff6e8', 2.4);
-sun.position.set(4.5, 7.5, 5);
+scene.add(new THREE.HemisphereLight('#f4f8ff', '#8d8579', 0.8));
+const sun = new THREE.DirectionalLight('#fff1dc', 3.1);
+sun.position.set(5.5, 7, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 });
+sun.shadow.radius = 3;
 sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.02;
+sun.shadow.normalBias = 0.06;
 scene.add(sun);
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(5.2, 56),
-  new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }),
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.09;
-ground.receiveShadow = true;
-scene.add(ground);
+const places = new Places(renderer, scene, sun);
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const PETS = Object.fromEntries(pets.map((pet) => [pet.id, pet]));
@@ -208,13 +199,14 @@ function clearScene() {
 
 async function show(spec) {
   const id = ++request;
-  const [model] = await Promise.all([load(spec.model), handReady]);
+  const [model, arrive] = await Promise.all([load(spec.model), places.go(spec.model === 'kit' ? 'home' : placeOf(PETS[spec.model])), handReady]);
   if (id !== request) return;
   const first = current === null;
   const samePet = !first && current.model === spec.model;
   const changedPose = !first && (current.pose !== spec.pose || !samePet);
   const kept = samePet && !changedPose ? current.names ?? [] : [];
   clearScene();
+  arrive();
   clock = 0;
   age = 0;
   rolling = null;
@@ -231,6 +223,7 @@ async function show(spec) {
 
   const before = samePet && changedPose && model.rigged && !calm.matches ? model.snapshot() : null;
   model.pose(spec.pose);
+  model.coat.thin(layers);
   model.joy = spec.options?.happy ? 1.8 : 1;
   if (before) rolling = { from: before, to: model.snapshot(), t: 0 };
   if (!samePet) ease = freedom(spec);
@@ -382,7 +375,8 @@ function movePet(dt) {
   for (const mark of marks) mark.point.copy(mark.rest).applyMatrix4(animal.carry(mark.at, carried));
 }
 
-/** Phones that cannot keep up get fewer pixels, not fewer frames. */
+/** Phones that cannot keep up get thinner fur and fewer pixels, not fewer frames. */
+let layers = LAYERS;
 const SLOW = 1 / 32;
 let frames = 0;
 let spent = 0;
@@ -392,9 +386,13 @@ function keepUp(dt) {
   spent += dt;
   if (frames < 50) return;
   const ratio = renderer.getPixelRatio();
-  if (spent / frames > SLOW && ratio > 1) {
-    renderer.setPixelRatio(Math.max(1, ratio - 0.35));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  if (spent / frames > SLOW) {
+    if (layers > 10) layers = 10;
+    else if (ratio > 1) {
+      renderer.setPixelRatio(Math.max(1, ratio - 0.35));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+    } else if (layers > 7) layers = 7;
+    current?.animal?.coat.thin(layers);
   }
   frames = 0;
   spent = 0;
@@ -421,7 +419,6 @@ function receive(event) {
   if (message.type === 'model') addFile(message.name, message.data);
   if (message.type === 'show') show(message.scene).catch((e) => send({ type: 'error', message: String(e) }));
   if (message.type === 'theme') {
-    ground.material.color.set(message.ground);
     document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
     document.documentElement.style.setProperty('--font', message.font ?? 'system-ui');
   }
@@ -455,10 +452,12 @@ window.petaid = {
   addFile,
   /** Only the pet, for the pictures in the pet picker. */
   bare() {
-    ground.visible = false;
+    places.hide();
     current.bare = true;
   },
   current: () => current,
+  /** Fewer layers of fur, as a slow phone gets. */
+  thin(count) { layers = count; current.animal?.coat.thin(count); },
   show,
   frame(time, since = 99, roll = 1) {
     window.__manual = true;

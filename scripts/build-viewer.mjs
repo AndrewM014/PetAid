@@ -14,7 +14,7 @@ const result = await build({
   write: false,
   format: 'iife',
   target: ['es2020', 'safari15', 'chrome90'],
-  loader: { '.glb': 'binary' },
+  loader: { '.glb': 'binary', '.jpg': 'binary' },
   legalComments: 'none',
 });
 

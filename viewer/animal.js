@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Coat } from './coat.js';
 import { habits, Life, look } from './life.js';
 
 /** 0 presses, 1 breathes, 2 swells, 3 is the throat of a frog. */
@@ -59,6 +60,8 @@ export class Animal {
     this.loadedPose = Object.fromEntries(Object.entries(this.bones).map(([name, bone]) => [name, bone.quaternion.clone()]));
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 30;
+    this.pose('stand');
+    this.coat = new Coat(this);
   }
 
   prepareMaterial(material) {
@@ -66,12 +69,15 @@ export class Animal {
     material.roughness = 0.85;
     material.side = THREE.DoubleSide;
     if (material.map) material.map.anisotropy = 4;
-    this.bendSkin(material);
+    this.bendSkin(material, (shader) => this.coat.skin(shader), 'skin');
   }
 
   /** Lets the vertex shader push the skin around a few points, and move a still pet. */
-  bendSkin(material) {
+  bendSkin(material, also, name = '') {
+    // three.js shares programs by the text of this function, which is the same for skin, fur and shadow.
+    material.customProgramCacheKey = () => name + (this.rigged ? 'bones' : 'still');
     material.onBeforeCompile = (shader) => {
+      also?.(shader);
       let uniforms = '';
       let body = '';
       this.slots.forEach((slot, i) => {

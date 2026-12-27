@@ -4,6 +4,7 @@
 
 | Files | Source | Licence |
 |-------|--------|---------|
+| The five backgrounds in `assets/viewer/places/` | [Poly Haven](https://polyhaven.com/hdris), from the small copies in [@pmndrs/assets](https://www.npmjs.com/package/@pmndrs/assets) | CC0 1.0 (public domain) |
 | The 64 pets in `assets/models/` | [Mint free 3D models](https://mint.gg/free-3d-models), made with Mint's AI model generator | CC0 1.0 (public domain) |
 | `assets/models/first-aid-kit.glb` | First aid kit by [Quaternius](https://quaternius.com), recoloured | CC0 1.0 (public domain) |
 | `assets/viewer/hand.glb` | Generic hand from [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles), copyright 2019 Amazon | MIT licence |
