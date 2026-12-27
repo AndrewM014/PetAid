@@ -121,7 +121,58 @@ export class Animal {
     this.jolt = 0;
     this.joy = 1;
     this.clearPush();
+    this.solidify();
     this.anchors = this.rigged ? this.findAnchors(lying) : this.markedAnchors();
+  }
+
+  /**
+   * A copy of the skin as it is posed now, in the world, to measure against.
+   * Asking the skinned model itself works out every corner again for every question, which took seconds on a phone.
+   */
+  solidify() {
+    this.solid?.geometry.dispose();
+    const points = [];
+    const index = [];
+    const vertex = new THREE.Vector3();
+    for (const mesh of this.meshes) {
+      const start = points.length / 3;
+      const { position } = mesh.geometry.attributes;
+      for (let i = 0; i < position.count; i++) points.push(...mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld));
+      for (const i of mesh.geometry.index.array) index.push(start + i);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.setIndex(index);
+    this.solid = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  }
+
+  /** The highest point of the skin above each place of a grid, or undefined where there is none. */
+  heights(xs, zs) {
+    const { position } = this.solid.geometry.attributes;
+    const index = this.solid.geometry.index.array;
+    const found = new Array(xs.length * zs.length);
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const first = (list, from) => { const i = list.findIndex((v) => v >= from); return i < 0 ? list.length : i; };
+    for (let t = 0; t < index.length; t += 3) {
+      a.fromBufferAttribute(position, index[t]);
+      b.fromBufferAttribute(position, index[t + 1]);
+      c.fromBufferAttribute(position, index[t + 2]);
+      const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+      if (Math.abs(area) < 1e-10) continue;
+      const right = Math.max(a.x, b.x, c.x);
+      const front = Math.max(a.z, b.z, c.z);
+      for (let i = first(xs, Math.min(a.x, b.x, c.x)); i < xs.length && xs[i] <= right; i++) {
+        for (let k = first(zs, Math.min(a.z, b.z, c.z)); k < zs.length && zs[k] <= front; k++) {
+          const u = ((xs[i] - a.x) * (c.z - a.z) - (c.x - a.x) * (zs[k] - a.z)) / area;
+          const v = ((b.x - a.x) * (zs[k] - a.z) - (xs[i] - a.x) * (b.z - a.z)) / area;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const y = a.y + u * (b.y - a.y) + v * (c.y - a.y);
+          const at = k * xs.length + i;
+          if (found[at] === undefined || y > found[at]) found[at] = y;
+        }
+      }
+    }
+    return found;
   }
 
   /** Real bounds of the skin as it is posed now. */
@@ -182,7 +233,7 @@ export class Animal {
   surface(centre, direction) {
     const dir = new THREE.Vector3(...direction).normalize();
     this.raycaster.set(centre.clone().addScaledVector(dir, 8), dir.clone().negate());
-    const hit = this.raycaster.intersectObjects(this.meshes, false)[0];
+    const hit = this.raycaster.intersectObject(this.solid, false)[0];
     return { point: hit ? hit.point : centre.clone(), normal: dir };
   }
 

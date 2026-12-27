@@ -76,20 +76,19 @@ function legProfile(animal, curve) {
     return { centre: curve.getPointAt(t), up, x, z: new THREE.Vector3().crossVectors(x, up), far: new Array(sides).fill(0) };
   });
   const v = new THREE.Vector3();
-  for (const mesh of animal.meshes) {
-    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-      mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
-      for (const line of lines) {
-        const x = v.x - line.centre.x;
-        const y = v.y - line.centre.y;
-        const z = v.z - line.centre.z;
-        if (Math.abs(x) > 0.42 || Math.abs(z) > 0.42 || Math.abs(x * line.up.x + y * line.up.y + z * line.up.z) > 0.07) continue;
-        const px = x * line.x.x + y * line.x.y + z * line.x.z;
-        const pz = x * line.z.x + y * line.z.y + z * line.z.z;
-        const side = Math.round((Math.atan2(pz, px) / (Math.PI * 2) + 1) * sides) % sides;
-        const far = Math.hypot(px, pz);
-        if (far < 0.4) line.far[side] = Math.max(line.far[side], far);
-      }
+  const { position } = animal.solid.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i);
+    for (const line of lines) {
+      const x = v.x - line.centre.x;
+      const y = v.y - line.centre.y;
+      const z = v.z - line.centre.z;
+      if (Math.abs(x) > 0.42 || Math.abs(z) > 0.42 || Math.abs(x * line.up.x + y * line.up.y + z * line.up.z) > 0.07) continue;
+      const px = x * line.x.x + y * line.x.y + z * line.x.z;
+      const pz = x * line.z.x + y * line.z.y + z * line.z.z;
+      const side = Math.round((Math.atan2(pz, px) / (Math.PI * 2) + 1) * sides) % sides;
+      const far = Math.hypot(px, pz);
+      if (far < 0.4) line.far[side] = Math.max(line.far[side], far);
     }
   }
   for (const line of lines) {
@@ -500,18 +499,19 @@ const effects = {
     }
     const upright = !animal.rigged && size.y > size.z;
     const position = geometry.attributes.position;
-    const ray = new THREE.Raycaster();
-    const down = new THREE.Vector3(0, -1, 0);
-    const heights = [];
+    const wideX = animal.rigged ? (lying ? 0.92 : 0.6) : (size.x + 0.5) / 3.2;
+    const wideZ = animal.rigged ? 1 : Math.min(1, (size.z * 0.6) / 2.3);
     for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i) * (animal.rigged ? (lying ? 0.92 : 0.6) : (size.x + 0.5) / 3.2) + middle.x + (lying ? 0.35 : 0);
-      const z = position.getZ(i) * (animal.rigged ? 1 : Math.min(1, (size.z * 0.6) / 2.3)) + middle.z;
-      ray.set(new THREE.Vector3(x, 6, z), down);
-      const hit = ray.intersectObjects(animal.meshes, false)[0];
-      if (hit && upright) hit.point.y = Math.min(hit.point.y, anchors.eye.point.y + 0.15);
-      heights.push(hit ? hit.point.y + 0.1 : lying ? 0.05 : animal.rigged ? 0.95 : animal.box.max.y * 0.3);
-      position.setXYZ(i, x, 0, z);
+      position.setXYZ(i, position.getX(i) * wideX + middle.x + (lying ? 0.35 : 0), 0, position.getZ(i) * wideZ + middle.z);
     }
+    const columns = Array.from({ length: 27 }, (_, i) => position.getX(i));
+    const rows = Array.from({ length: 19 }, (_, i) => position.getZ(i * 27));
+    const skin = animal.heights(columns, rows);
+    const edge = lying ? 0.05 : animal.rigged ? 0.95 : animal.box.max.y * 0.3;
+    const heights = Array.from({ length: position.count }, (_, i) => {
+      if (skin[i] === undefined) return edge;
+      return (upright ? Math.min(skin[i], anchors.eye.point.y + 0.15) : skin[i]) + 0.1;
+    });
     // Relax the cloth so it hangs instead of shrink-wrapping.
     const w = 27;
     for (let pass = 0; pass < 5; pass++) {
