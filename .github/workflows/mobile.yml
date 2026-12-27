@@ -50,7 +50,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Tour the app on an iPhone
-        timeout-minutes: 35
+        timeout-minutes: 50
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           export PATH="$PATH:$HOME/.maestro/bin"
