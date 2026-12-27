@@ -36,7 +36,6 @@ const labels = document.getElementById('labels');
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -380,35 +379,70 @@ function movePet(dt) {
   for (const mark of marks) mark.point.copy(mark.rest).applyMatrix4(animal.carry(mark.at, carried));
 }
 
-/** Phones that cannot keep up get thinner fur and fewer pixels, not fewer frames. */
-let layers = LAYERS;
-const SLOW = 1 / 32;
-let frames = 0;
-let spent = 0;
-function keepUp(dt) {
-  if (dt > 0.25) return;
-  frames += 1;
-  spent += dt;
-  if (frames < 50) return;
-  const ratio = renderer.getPixelRatio();
-  if (spent / frames > SLOW) {
-    if (layers > 10) layers = 10;
-    else if (ratio > 1) {
-      renderer.setPixelRatio(Math.max(1, ratio - 0.35));
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
-    } else if (layers > 7) layers = 7;
-    current?.animal?.coat.thin(layers);
-  }
-  frames = 0;
-  spent = 0;
+/**
+ * How much is drawn, from the least to the most: layers of fur, and pixels for each point of the screen.
+ * It opens at the least, so a slow phone never freezes on the first screen, and a quick one is at the most
+ * within half a second.
+ */
+const GRADES = [[0, 1], [4, 1], [7, 1.25], [10, 1.5], [10, 2], [LAYERS, 2]];
+const BEST = GRADES.length - 1;
+/** Seconds between frames. Some phones never go faster than 30 a second, and that is fine. */
+const SLOW = 1 / 26;
+const QUICK = 1 / 28;
+const STUCK = 0.1;
+/** A grade that was too slow twice is not tried again. */
+const failed = GRADES.map(() => 0);
+let grade = 0;
+let layers = GRADES[0][0];
+let times = [];
+/** Seconds to wait before the next frame. */
+let rest = 0;
+
+function setGrade(to) {
+  grade = to;
+  const [fur, pixels] = GRADES[to];
+  layers = fur;
+  current?.animal?.coat.thin(layers);
+  const ratio = Math.min(window.devicePixelRatio || 1, pixels);
+  if (ratio === renderer.getPixelRatio()) return;
+  // This empties the canvas, so it is drawn again at once.
+  renderer.setPixelRatio(ratio);
+  rest = 0;
 }
 
+function keepUp(dt) {
+  times.push(dt);
+  const total = times.reduce((sum, t) => sum + t, 0);
+  const enough = (times.length >= 8 && (grade <= 3 || total > 0.8)) || (times.length >= 3 && total > 1.2);
+  if (!enough) return;
+  // The middle one, so a single pause while something loads does not count.
+  const usual = times.sort((a, b) => a - b)[times.length >> 1];
+  times = [];
+  if (usual > SLOW && grade > 0) {
+    failed[grade] += 1;
+    setGrade(usual > STUCK ? 0 : grade - 1);
+  } else if (usual < QUICK && grade < BEST) {
+    let to = Math.min(BEST, grade + 3);
+    while (to > grade && failed[to] > 1) to -= 1;
+    if (to > grade) setGrade(to);
+  }
+}
+
+let drawn = false;
 function loop(now) {
   const passed = (now - last) / 1000;
   last = now;
-  if (awake && !document.hidden && !window.__manual) {
-    draw(Math.min(0.05, passed));
-    keepUp(passed);
+  const busy = drawn;
+  drawn = false;
+  if (awake && !document.hidden && !window.__manual && current) {
+    // Where even the least is too much, half the time is left for the rest of the app.
+    if (busy && grade === 0 && passed > STUCK) rest = Math.min(1, passed);
+    else rest -= passed;
+    if (busy) keepUp(passed);
+    if (rest <= 0) {
+      draw(Math.min(0.1, passed));
+      drawn = true;
+    }
   }
   requestAnimationFrame(loop);
 }
@@ -464,8 +498,11 @@ window.petaid = {
   current: () => current,
   /** Fewer layers of fur, as a slow phone gets. */
   thin(count) { layers = count; current.animal?.coat.thin(count); },
+  grade: () => grade,
   show,
   frame(time, since = 99, roll = 1) {
+    // Pictures always get the whole coat.
+    if (!window.__manual || grade < BEST) setGrade(BEST);
     window.__manual = true;
     clock = lifeTime = time;
     age = since;

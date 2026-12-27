@@ -173,12 +173,12 @@ export class Coat {
     uPart.value.set(point.x, point.y, point.z, radius + (this.coat.fur?.length ?? 0) * 1.4);
   }
 
-  /** Fewer layers for a phone that cannot keep up. Says whether there was anything to take away. */
+  /** How many layers there are, from none to LAYERS. A slow phone gets fewer. */
   thin(count) {
-    if (!this.layers || this.layers.geometry.instanceCount <= count) return false;
+    if (!this.layers) return;
+    this.layers.visible = count > 0;
     this.layers.geometry.instanceCount = count;
     this.uniforms.uFur.value.w = count;
-    return true;
   }
 
   fur(shader) {
@@ -210,7 +210,7 @@ export class Coat {
   skin(shader) {
     Object.assign(shader.uniforms, this.uniforms);
     shader.vertexShader = `${PLACE} uniform vec4 uFur; varying float vThick;\n` + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (uStage * vec4(position, 1.0)).xyz;\nvThick = uFur.x > 0.0 ? smoothstep(0.02, 0.2, furAt(vRest)) : 0.0;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (uStage * vec4(position, 1.0)).xyz;\nvThick = uFur.x * uFur.w > 0.0 ? smoothstep(0.02, 0.2, furAt(vRest)) : 0.0;');
     shader.fragmentShader = `${EYES} uniform vec4 uPart; uniform float uBurn; uniform float uRough; uniform vec2 uRelief; varying float vThick;\n` + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         // Skin seen between hairs is in their shade.
