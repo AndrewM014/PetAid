@@ -67,6 +67,8 @@ jobs:
           sleep 25
           xcrun simctl io "$phone" screenshot shots/0-launch.png
           maestro --device "$phone" test --test-output-dir "$PWD/shots" .maestro/tour.yaml
+      - name: Check that the 3D was drawn
+        run: node scripts/check-screens.mjs shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -113,6 +115,8 @@ jobs:
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
             maestro test --test-output-dir "$PWD/shots" .maestro/tour.yaml
+      - name: Check that the 3D was drawn
+        run: node scripts/check-screens.mjs shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
