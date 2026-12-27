@@ -24,7 +24,7 @@ const KINDS = {
   amphibian: 'woods', fish: 'home', invertebrate: 'woods', hoofed: 'meadow',
 };
 const PETS = {
-  hedgehog: 'garden', tortoise: 'garden', turtle: 'garden', iguana: 'woods', anole: 'woods', 'tokay-gecko': 'woods',
+  axolotl: 'home', hedgehog: 'garden', tortoise: 'garden', turtle: 'garden', iguana: 'woods', anole: 'woods', 'tokay-gecko': 'woods',
   boa: 'woods', 'corn-snake': 'woods', tarantula: 'desert', 'hermit-crab': 'desert', pigeon: 'garden',
 };
 export const placeOf = (pet) => PETS[pet.id] ?? KINDS[pet.kind];
@@ -34,7 +34,7 @@ const BLADES = 5200;
 
 export class Places {
   constructor(renderer, scene, sun) {
-    Object.assign(this, { scene, sun, ready: {} });
+    Object.assign(this, { scene, sun, ready: {}, dim: 1, night: false });
     this.light = new THREE.PMREMGenerator(renderer);
     this.uniforms = { uPhoto: { value: null }, uFloor: { value: 0 }, uGrain: { value: grainTexture() }, uDim: { value: 1 } };
     this.floor = this.makeFloor();
@@ -58,13 +58,19 @@ export class Places {
       this.scene.background = photo;
       this.scene.environment = glow;
       this.scene.environmentIntensity = place.light;
-      this.scene.backgroundIntensity = place.dim;
       this.sun.color.set(place.sun);
       this.uniforms.uPhoto.value = photo;
       this.uniforms.uFloor.value = place.floor;
-      this.uniforms.uDim.value = place.dim;
+      this.dim = place.dim;
+      this.dark(this.night);
       this.grass.visible = place.floor === 1;
     };
+  }
+
+  /** The view is turned down with the phone's dark theme, and the pet stays as bright. */
+  dark(night) {
+    this.night = night;
+    this.scene.backgroundIntensity = this.uniforms.uDim.value = this.dim * (night ? 0.55 : 1);
   }
 
   /** Nothing but the pet, for pictures that are cut out. */

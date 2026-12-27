@@ -87,7 +87,7 @@ vec3 combed(vec3 p) { return p - LIE * dot(p, LIE) * 0.8; }
 
 const PLACE = /* glsl */ `
 uniform mat4 uStage; uniform mat4 uUnstage;
-uniform vec4 uEye; uniform vec4 uNose; uniform float uFloor;
+uniform vec4 uEye; uniform vec4 uNose; uniform float uFloor; uniform vec4 uPart;
 varying vec3 vRest;
 /** How long the fur is here, from 0 to 1. Short round the eyes and on ears and feet, none on the eyes and nose. */
 float furAt(vec3 p) {
@@ -95,7 +95,8 @@ float furAt(vec3 p) {
   return smoothstep(0.9, 2.4, away) * mix(0.3, 1.0, smoothstep(3.0, 8.0, away))
     * mix(1.0, 0.4, smoothstep(0.25, 0.6, p.y - uEye.y))
     * smoothstep(0.7, 3.2, distance(p, uNose.xyz) / uNose.w)
-    * (0.15 + 0.85 * smoothstep(0.02, 1.2, p.y - uFloor));
+    * (0.15 + 0.85 * smoothstep(0.02, 1.2, p.y - uFloor))
+    * smoothstep(uPart.w * 0.75, uPart.w * 1.25 + 0.01, distance(p, uPart.xyz));
 }
 `;
 
@@ -121,6 +122,8 @@ export class Coat {
       uNose: { value: new THREE.Vector4(nose.point.x, nose.point.y, nose.point.z, coat.nose ?? 0.32) },
       uEyeColour: { value: new THREE.Vector4(...new THREE.Color(coat.eyeColour ?? '#000'), coat.eyeColour ? 1 : 0) },
       uFloor: { value: animal.box.min.y },
+      uPart: { value: new THREE.Vector4(0, -99, 0, 0) },
+      uBurn: { value: 0 },
       uGrain: { value: grainTexture() },
       uRough: { value: coat.rough },
       uRelief: { value: new THREE.Vector2(1 / ((coat.relief?.size ?? 1) * CELLS), (coat.relief?.depth ?? 0) * (coat.relief?.size ?? 0)) },
@@ -149,6 +152,25 @@ export class Coat {
     // The first thing drawn after everything solid, so water and glass still go over it.
     this.layers.renderOrder = -1;
     mesh.parent.add(this.layers);
+  }
+
+  /** Part the fur round a wound, so it can be seen, and redden the skin where it is `burnt` (how far, on the stage). `at` is on the skin in the pose the pet has now. */
+  part(at, radius = 0, burnt = 0) {
+    const { uPart, uStage, uBurn } = this.uniforms;
+    uPart.value.set(0, -99, 0, 0);
+    uBurn.value = burnt;
+    if (!at) return;
+    const now = this.animal.solid.geometry.attributes.position;
+    const point = new THREE.Vector3();
+    let nearest = 0;
+    let best = Infinity;
+    for (let i = 0; i < now.count; i++) {
+      const d = point.fromBufferAttribute(now, i).distanceToSquared(at);
+      if (d < best) [best, nearest] = [d, i];
+    }
+    point.fromBufferAttribute(this.animal.meshes[0].geometry.attributes.position, nearest).applyMatrix4(uStage.value);
+    // Hair that grows beside the wound lies over it, so long coats need more room.
+    uPart.value.set(point.x, point.y, point.z, radius + (this.coat.fur?.length ?? 0) * 1.4);
   }
 
   /** Fewer layers for a phone that cannot keep up. Says whether there was anything to take away. */
@@ -189,10 +211,14 @@ export class Coat {
     Object.assign(shader.uniforms, this.uniforms);
     shader.vertexShader = `${PLACE} uniform vec4 uFur; varying float vThick;\n` + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = (uStage * vec4(position, 1.0)).xyz;\nvThick = uFur.x > 0.0 ? smoothstep(0.02, 0.2, furAt(vRest)) : 0.0;');
-    shader.fragmentShader = `${EYES} uniform float uRough; uniform vec2 uRelief; varying float vThick;\n` + shader.fragmentShader
+    shader.fragmentShader = `${EYES} uniform vec4 uPart; uniform float uBurn; uniform float uRough; uniform vec2 uRelief; varying float vThick;\n` + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         // Skin seen between hairs is in their shade.
         diffuseColor.rgb *= 1.0 - 0.3 * vThick;
+        if (uBurn > 0.0) {
+          float raw = distance(vRest, uPart.xyz) / uBurn + 0.35 * (texture(uGrain, vRest * 0.4).r - 0.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.62, 0.09, 0.05), vec3(0.78, 0.22, 0.13), texture(uGrain, vRest * 1.6).r), 1.0 - smoothstep(0.8, 1.0, raw));
+        }
         float near_ = eyeNear();
         float inEye = 1.0 - smoothstep(0.85, 1.1, near_);
         diffuseColor.rgb = mix(diffuseColor.rgb, uEyeColour.rgb, inEye * uEyeColour.a);
@@ -232,5 +258,7 @@ function fit(mesh) {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) rows[r][c] += b[r] * a[c];
   }
   const inverse = new THREE.Matrix4().set(...sums.flat()).invert();
-  return new THREE.Matrix4().set(...rows.flat(), 0, 0, 0, 1).multiply(inverse);
+  const fitted = new THREE.Matrix4().set(...rows.flat(), 0, 0, 0, 0).multiply(inverse);
+  fitted.elements[15] = 1;
+  return fitted;
 }

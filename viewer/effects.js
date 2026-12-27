@@ -799,14 +799,9 @@ const effects = {
     };
   },
 
-  burn({ anchors, state }) {
-    const spot = anchors[state.at ?? 'flank'];
-    const mark = P.mesh(new THREE.CircleGeometry(0.3, 9), '#d9593f');
-    mark.geometry.rotateX(-Math.PI / 2);
-    mark.position.copy(spot.point).addScaledVector(spot.normal, 0.045);
-    align(mark, spot.normal);
-    mark.castShadow = false;
-    return { object: mark };
+  /** Painted on the skin itself by coat.js. */
+  burn() {
+    return { object: new THREE.Group() };
   },
 
   dressing({ anchors, state }) {
@@ -1077,7 +1072,7 @@ const effects = {
 export const EFFECT_NAMES = Object.keys(effects);
 
 /** The place each prop is fixed to, so it moves with the skin. */
-const FIXED_AT = {
+export const FIXED_AT = {
   pad: 'leg', bleeding: 'leg', bite: 'leg', brush: 'leg', fingers: 'thigh', burn: 'flank', dressing: 'flank',
   coldPack: 'muzzle', card: 'muzzle', no: 'chest', glow: 'chest', eyeCover: 'eye', cone: 'nose', rope: 'mouth',
 };

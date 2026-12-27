@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Animal } from './animal.js';
 import { LAYERS } from './coat.js';
-import { createEffects } from './effects.js';
+import { createEffects, FIXED_AT } from './effects.js';
 import { prepareHand } from './hand.js';
 import { placeOf, Places } from './places.js';
 import pets from '../src/data/pets.json';
@@ -140,6 +140,9 @@ const HOLDS = { cupped: 0.4, carrier: 0.6, towelWrap: 0.3, blanket: 0.5, rope: 0
 const AT_HEAD = ['nose', 'mouth', 'muzzle', 'eye', 'neck'];
 const TOUCHES = ['pad', 'fingers', 'coldPack', 'card', 'water', 'brush', 'glow', 'bleeding', 'swelling'];
 
+/** The fur is parted this far round what would be hidden in it. */
+const WOUNDS = { bleeding: 0.2, bite: 0.18, burn: 0.3 };
+
 /** 1 for a pet at ease, less while it is treated, 0 when the step is about a pet that does not move. */
 function freedom(spec) {
   const names = spec.effects ?? [];
@@ -224,6 +227,8 @@ async function show(spec) {
   const before = samePet && changedPose && model.rigged && !calm.matches ? model.snapshot() : null;
   model.pose(spec.pose);
   model.coat.thin(layers);
+  const wound = (spec.effects ?? []).find((name) => WOUNDS[name]);
+  model.coat.part(wound && model.anchors[spec.options?.at ?? FIXED_AT[wound]]?.point, WOUNDS[wound], wound === 'burn' ? 0.32 : 0);
   model.joy = spec.options?.happy ? 1.8 : 1;
   if (before) rolling = { from: before, to: model.snapshot(), t: 0 };
   if (!samePet) ease = freedom(spec);
@@ -419,6 +424,7 @@ function receive(event) {
   if (message.type === 'model') addFile(message.name, message.data);
   if (message.type === 'show') show(message.scene).catch((e) => send({ type: 'error', message: String(e) }));
   if (message.type === 'theme') {
+    places.dark(message.dark);
     document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
     document.documentElement.style.setProperty('--font', message.font ?? 'system-ui');
   }
