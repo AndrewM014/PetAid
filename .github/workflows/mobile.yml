@@ -50,6 +50,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Tour the app on an iPhone
+        timeout-minutes: 20
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           export PATH="$PATH:$HOME/.maestro/bin"
@@ -60,13 +61,20 @@ jobs:
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/PetAid.app
-          mkdir -p shots && cd shots
-          maestro --device "$phone" test --debug-output debug ../.maestro/tour.yaml
+          mkdir -p shots
+          # A picture that does not depend on Maestro.
+          xcrun simctl launch "$phone" com.petaid
+          sleep 25
+          xcrun simctl io "$phone" screenshot shots/0-launch.png
+          maestro --device "$phone" test --test-output-dir "$PWD/shots" .maestro/tour.yaml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: ios-screens
-          path: shots
+          path: |
+            shots
+            *.png
+          include-hidden-files: true
           if-no-files-found: ignore
 
   android:
@@ -104,10 +112,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
-            cd shots && maestro test --debug-output debug ../.maestro/tour.yaml
+            maestro test --test-output-dir "$PWD/shots" .maestro/tour.yaml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: android-screens
-          path: shots
+          path: |
+            shots
+            *.png
+          include-hidden-files: true
           if-no-files-found: ignore

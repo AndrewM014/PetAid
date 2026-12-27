@@ -44,6 +44,11 @@ appId: com.petaid
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 7-pets
+- scrollUntilVisible:
+    element: "Goldfish"
+    timeout: 60000
+    speed: 70
+    visibilityPercentage: 60
 - tapOn: "Goldfish"
 - waitForAnimationToEnd:
     timeout: 8000
