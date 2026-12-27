@@ -9,6 +9,7 @@ import { dial, open } from '../components/links';
 import { Stopwatch } from '../components/Stopwatch';
 import { Button, Choices, Heading, Icon, IconButton, levelText, Points, useLevelColours } from '../components/ui';
 import { VideoCard } from '../components/VideoCard';
+import { SHORT_DISCLAIMER } from '../data/about';
 import { findGuide, guideFits, stepFor, videosFor } from '../data/guides';
 import { findPet, PETS } from '../data/pets';
 import type { Guide } from '../data/types';
@@ -135,6 +136,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
                   <View style={styles.block}>
                     <Heading>Afterwards</Heading>
                     <Points kind="plain" items={guide.after} />
+                    <Text style={[TYPE.small, { color: t.textSoft }]}>{SHORT_DISCLAIMER}</Text>
                   </View>
                 ) : null}
                 {videos[0] ? <VideoCard compact video={videos[0]} /> : null}
@@ -162,6 +164,7 @@ function GuideView({ guide, navigation }: { guide: Guide; navigation: Props['nav
                       <Text style={[TYPE.body, { color: t.accent, textDecorationLine: 'underline' }]}>{source.name}</Text>
                     </Pressable>
                   ))}
+                  <Text style={[TYPE.small, { color: t.textSoft }]}>{SHORT_DISCLAIMER} These organisations are not part of PetAid.</Text>
                 </View>
               </>
             ) : null}

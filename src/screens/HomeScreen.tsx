@@ -7,7 +7,8 @@ import { AdBanner } from '../ads/AdBanner';
 import { checkAds } from '../ads/ads';
 import { PetPicture } from '../components/PetPicture';
 import { SearchBox } from '../components/SearchBox';
-import { Heading, Icon, useLevelColours } from '../components/ui';
+import { Button, Heading, Icon, IconButton, useLevelColours } from '../components/ui';
+import { SHORT_DISCLAIMER } from '../data/about';
 import { guidesFor, searchGuides } from '../data/guides';
 import { bodyMap, findPet, PETS } from '../data/pets';
 import type { Guide, Level, SceneSpec } from '../data/types';
@@ -59,7 +60,10 @@ export default function HomeScreen() {
       scrollEventThrottle={100}
     >
       <View style={[styles.page, { paddingTop: GAP.l }]}>
-        <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>What’s wrong?</Text>
+        <View style={styles.top}>
+          <Text accessibilityRole="header" style={[TYPE.display, styles.title, { color: t.text }]}>What’s wrong?</Text>
+          <IconButton icon="help-circle-outline" label="Help and about" onPress={() => navigation.navigate('Help')} />
+        </View>
         <View accessibilityRole="tablist" accessibilityLabel="Your pet" style={styles.pets}>
           {shortlist.map((id) => {
             const on = id === pet.id;
@@ -126,9 +130,8 @@ export default function HomeScreen() {
           ))
         )}
 
-        <Text style={[TYPE.small, { color: t.textSoft }]}>
-          First aid keeps your pet safe until a vet can help. It does not replace one.
-        </Text>
+        <Text style={[TYPE.small, { color: t.textSoft }]}>{SHORT_DISCLAIMER}</Text>
+        <Button kind="quiet" label="Questions, contact and privacy" onPress={() => navigation.navigate('Help')} />
         {nearEnd && !searching ? <AdBanner /> : null}
       </View>
     </ScrollView>
@@ -159,6 +162,8 @@ function GuideRow({ guide, onPress }: { guide: Guide; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: GAP.l, gap: GAP.l },
+  top: { flexDirection: 'row', alignItems: 'center', gap: GAP.m },
+  title: { flex: 1 },
   pets: { flexDirection: 'row', gap: GAP.s },
   pet: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: ROUND.m, borderWidth: 2, paddingVertical: GAP.s, paddingHorizontal: 2 },
   more: { height: 52, justifyContent: 'center' },

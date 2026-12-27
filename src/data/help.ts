@@ -10,6 +10,7 @@ export interface HelpLine {
 /** Checked against each service's own site in December 2026. */
 export const POISON_LINES: HelpLine[] = [
   { region: 'USA', name: 'ASPCA Poison Control', phone: '+1 888 426 4435', note: 'Day and night. A fee applies.' },
+  { region: 'USA', name: 'Pet Poison Helpline', phone: '+1 855 764 7661', note: 'Day and night. $99 per case.' },
   { region: 'UK', name: 'Animal PoisonLine', phone: '+44 1202 509000', note: 'Day and night. £35 to £45 per case.' },
   { region: 'Australia', name: 'Animal Poisons Helpline', phone: '1300 869 738', note: 'Day and night. From $79 AUD.' },
   { region: 'New Zealand', name: 'Animal Poisons Helpline', phone: '0800 869 738', note: 'Day and night. A fee may apply.' },

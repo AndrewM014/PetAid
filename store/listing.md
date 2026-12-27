@@ -33,13 +33,16 @@ TOOLS
 
 Guides and 3D models work with no connection. No account. Ads never appear in a guide or on the vet page.
 
-PetAid helps until a vet can. It does not replace a vet. If you are worried, phone your vet now.
+PetAid gives general first aid information, not veterinary advice. It does not diagnose or treat any condition, and it does not replace a vet. If you are worried, phone your vet now.
+
+Questions or a mistake to report: geoquriocity@gmail.com
 
 **What's new** (500 at most)
 
 • Lifelike pets, with fur, feathers and a place behind each one
 • Every pet now moves: birds glance round, fish swim, horses swish their tails
 • Realistic hands show how to press, hold and bandage
+• New help page with common questions, contact and privacy
 • PetAid now shows a few ads, never in a guide or on the vet page
 
 **Category:** Lifestyle. **Tags:** pets, first aid.
@@ -48,7 +51,9 @@ PetAid helps until a vet can. It does not replace a vet. If you are worried, pho
 
 | Form | Answer |
 |------|--------|
-| Privacy policy | Put `store/privacy.md` on a public web page and give its address |
+| Privacy policy | https://github.com/AndrewM014/PetAid/blob/main/store/privacy.md (opens once this is on `main`) |
+| Contact email | geoquriocity@gmail.com |
+| Website, and Apple's support address | https://github.com/AndrewM014/PetAid/blob/main/store/support.md (opens once this is on `main`) |
 | Ads | Yes, the app contains ads |
 | Advertising ID | Yes, used for advertising, analytics and fraud prevention (Google AdMob adds the permission) |
 | App access | Everything is open, no sign-in |
@@ -56,7 +61,7 @@ PetAid helps until a vet can. It does not replace a vet. If you are worried, pho
 | Target age | 13 and over |
 | Content rating | Reference app. No violence, no user content, no purchases |
 | Government, financial | No |
-| Health | The app is about animals. It has no human health features |
+| Health apps declaration | Google asks for this form. The app is about animals and has no human health features |
 
 ### Data safety
 

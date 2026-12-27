@@ -5,6 +5,7 @@ import React, { useMemo } from 'react';
 import { Icon } from '../components/ui';
 import type { IconName } from '../data/types';
 import GuideScreen from '../screens/GuideScreen';
+import HelpScreen from '../screens/HelpScreen';
 import HomeScreen from '../screens/HomeScreen';
 import PetsScreen from '../screens/PetsScreen';
 import KitScreen from '../screens/KitScreen';
@@ -16,6 +17,7 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Guide: { id: string };
   Pets: undefined;
+  Help: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -60,6 +62,7 @@ export default function AppNavigator() {
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen name="Guide" component={GuideScreen} />
         <Stack.Screen name="Pets" component={PetsScreen} options={{ presentation: 'modal' }} />
+        <Stack.Screen name="Help" component={HelpScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
