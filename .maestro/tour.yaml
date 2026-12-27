@@ -48,6 +48,15 @@ appId: com.petaid
     timeout: 15000
     optional: true
 - takeScreenshot: 5-kit
+- scrollUntilVisible:
+    element: "Leave out human painkillers.*"
+    timeout: 40000
+# An ad depends on the network and on Google, so its absence is not a failure.
+- extendedWaitUntil:
+    visible: "Advertisement"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 5b-kit-ad
 - tapOn: "Call a vet.*"
 - waitForAnimationToEnd:
     timeout: 4000

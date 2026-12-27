@@ -1,8 +1,10 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdBanner } from '../ads/AdBanner';
+import { checkAds } from '../ads/ads';
 import { PetPicture } from '../components/PetPicture';
 import { SearchBox } from '../components/SearchBox';
 import { Heading, Icon, useLevelColours } from '../components/ui';
@@ -28,6 +30,16 @@ export default function HomeScreen() {
   const { petId, shortlist, setPet } = useAppState();
   const pet = findPet(petId);
   const [query, setQuery] = useState('');
+  const [nearEnd, setNearEnd] = useState(false);
+
+  useEffect(() => {
+    void checkAds();
+  }, []);
+
+  // The ad loads only for people who scroll past the guides, so it never slows the first screen.
+  const onScroll = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (contentOffset.y > 0 && contentOffset.y + layoutMeasurement.height > contentSize.height - 400) setNearEnd(true);
+  };
 
   const openGuide = useCallback((id: string) => navigation.navigate('Guide', { id }), [navigation]);
   const guides = useMemo(() => guidesFor(pet), [pet]);
@@ -43,6 +55,8 @@ export default function HomeScreen() {
       style={{ backgroundColor: t.background, marginTop: insets.top }}
       contentContainerStyle={{ paddingBottom: GAP.xxl }}
       keyboardShouldPersistTaps="handled"
+      onScroll={nearEnd ? undefined : onScroll}
+      scrollEventThrottle={100}
     >
       <View style={[styles.page, { paddingTop: GAP.l }]}>
         <Text accessibilityRole="header" style={[TYPE.display, { color: t.text }]}>What’s wrong?</Text>
@@ -115,6 +129,7 @@ export default function HomeScreen() {
         <Text style={[TYPE.small, { color: t.textSoft }]}>
           First aid keeps your pet safe until a vet can help. It does not replace one.
         </Text>
+        {nearEnd && !searching ? <AdBanner /> : null}
       </View>
     </ScrollView>
   );

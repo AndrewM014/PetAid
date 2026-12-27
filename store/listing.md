@@ -31,16 +31,16 @@ TOOLS
 • A first aid kit checklist for your kind of pet
 • A YouTube video for most guides
 
-Guides and 3D models work with no connection. No account, no ads, no tracking.
+Guides and 3D models work with no connection. No account. Ads never appear in a guide or on the vet page.
 
 PetAid helps until a vet can. It does not replace a vet. If you are worried, phone your vet now.
 
 **What's new** (500 at most)
 
+• Lifelike pets, with fur, feathers and a place behind each one
 • Every pet now moves: birds glance round, fish swim, horses swish their tails
 • Realistic hands show how to press, hold and bandage
-• Smoother steps, with the pet lying down as you go
-• Sharper on fast phones and smoother on old ones
+• PetAid now shows a few ads, never in a guide or on the vet page
 
 **Category:** Lifestyle. **Tags:** pets, first aid.
 
@@ -49,13 +49,31 @@ PetAid helps until a vet can. It does not replace a vet. If you are worried, pho
 | Form | Answer |
 |------|--------|
 | Privacy policy | Put `store/privacy.md` on a public web page and give its address |
-| Ads | No |
+| Ads | Yes, the app contains ads |
+| Advertising ID | Yes, used for advertising, analytics and fraud prevention (Google AdMob adds the permission) |
 | App access | Everything is open, no sign-in |
-| Data safety | No data collected or shared by the app |
+| Data safety | See the table below |
 | Target age | 13 and over |
 | Content rating | Reference app. No violence, no user content, no purchases |
 | Government, financial | No |
 | Health | The app is about animals. It has no human health features |
+
+### Data safety
+
+These come from Google's ad software ([Google's list](https://developers.google.com/admob/android/privacy/play-data-disclosure)). Check that page again before you send the form. Everything is both collected and shared, encrypted in transit, and used for advertising or marketing, analytics, and fraud prevention.
+
+| Play's name | What it is |
+|-------------|------------|
+| Approximate location | Estimated from the internet address |
+| App interactions | App launches, taps, ad views |
+| Crash logs, Diagnostics | Speed and crashes of the app and the ad software |
+| Device or other IDs | Advertising ID, app set ID |
+
+The app's own data (pets, vet, kit) stays on the phone, so it is not declared. PetAid has no accounts, so there is no account to delete.
+
+### App Store privacy answers
+
+The same data, for third-party advertising and analytics. PetAid does not show Apple's tracking question, so it must not use the iPhone's advertising ID.
 
 ## Pictures
 
