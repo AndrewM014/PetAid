@@ -7,6 +7,20 @@ const UP = new THREE.Vector3(0, 1, 0);
 const ease = (t) => t * t * (3 - 2 * t);
 const scaleBy = new THREE.Vector3();
 
+/** A soft slab bent round a cylinder that lies along x, with its middle at the origin. */
+function wrapped(long, thick, wide, radius) {
+  const geometry = new THREE.BoxGeometry(long, thick, wide, 1, 1, 14);
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const angle = position.getZ(i) / radius;
+    const out = radius + thick / 2 + position.getY(i);
+    position.setY(i, Math.cos(angle) * out - radius);
+    position.setZ(i, Math.sin(angle) * out);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Turn an object so its +y points along `normal`. */
 function align(object, normal) {
   object.quaternion.setFromUnitVectors(UP, normal);
@@ -322,10 +336,16 @@ const effects = {
   },
 
   /** Clean pad with a hand pressing on it. */
-  pad({ animal, anchors, state }) {
+  pad({ animal, anchors, pose, state }) {
     const spot = anchors[state.at ?? 'leg'];
     const group = new THREE.Group();
     const gauze = P.mesh(new RoundedBoxGeometry(0.62, 0.1, 0.52, 3, 0.045), P.COLOURS.gauze);
+    // Round a leg the pad bends with it. On the trunk it lies flat.
+    const across = pose === 'stand' ? animal.girth(spot) : 1;
+    if (across < 0.62) {
+      const radius = Math.max(0.09, across / 2);
+      gauze.geometry = wrapped(0.5, 0.08, Math.min(0.52, radius * 2.6), radius);
+    }
     const palm = hand({ curl: 0.5 });
     palm.scale.setScalar(0.72 * animal.hand);
     palm.rotation.y = Math.PI / 2 + 0.5;

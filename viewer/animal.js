@@ -237,6 +237,40 @@ export class Animal {
     return { point: hit ? hit.point : centre.clone(), normal: dir };
   }
 
+  /** The outside of the left front leg at this height. Legs are rarely exactly where they were marked. */
+  onLeg(near) {
+    const { position } = this.solid.geometry.attributes;
+    const v = new THREE.Vector3();
+    const band = [];
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i);
+      if (Math.abs(v.y - near.y) < 0.1 && v.x > 0.04 && Math.abs(v.z - near.z) < 0.8) band.push(v.clone());
+    }
+    const score = (p) => p.x - 1.4 * Math.abs(p.z - near.z);
+    const best = band.reduce((a, b) => (a && score(a) >= score(b) ? a : b), null);
+    if (!best) return this.surface(near, [1, 0, 0]);
+    const limb = band.filter((p) => p.distanceTo(best) < 0.2);
+    const z = limb.reduce((sum, p) => sum + p.z, 0) / limb.length;
+    const spot = this.surface(new THREE.Vector3(0, near.y, z), [1, 0, 0]);
+    // A ray can slip past the leg and land on the far one.
+    return spot.point.x > best.x - 0.25 ? spot : { point: best, normal: spot.normal };
+  }
+
+  /** How far the skin reaches either side of a place, to wrap something round it. */
+  girth({ point }) {
+    const { position } = this.solid.geometry.attributes;
+    let low = 0;
+    let high = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - point.y) > 0.12 || Math.abs(position.getX(i) - point.x) > 0.5) continue;
+      const z = position.getZ(i) - point.z;
+      if (Math.abs(z) > 0.45) continue;
+      low = Math.min(low, z);
+      high = Math.max(high, z);
+    }
+    return high - low;
+  }
+
   /** Places on a still pet, from the marks in pets.json. */
   markedAnchors() {
     const { eye, nose, body, foot } = this.pet;
@@ -250,7 +284,7 @@ export class Animal {
     // Heads that look aside are off the middle, so follow the eye instead.
     const mouth = this.surface(place(nose, 0, -0.05), left);
     const middle = this.surface(place(body), left);
-    const leg = foot ? this.surface(place(foot, half * 0.14), left) : middle;
+    const leg = foot ? this.onLeg(place(foot, half * 0.14)) : middle;
     const back = this.surface(place(body), [0.12, 1, half > 0.75 ? -0.7 : -0.1]);
     return {
       chest: this.surface(place(body, 0, Math.min(0.12, (nose[1] - body[1]) * 0.25)), left),
@@ -268,7 +302,7 @@ export class Animal {
       muzzle: mouth,
       eye: { point: eyeSpot.point, normal: new THREE.Vector3(1, 0.1, 0.4).normalize() },
       leg,
-      paw: foot ? this.surface(place(foot), left) : middle,
+      paw: foot ? this.onLeg(place(foot)) : middle,
       hindLeg: this.surface(place(body, -half * 0.35, -0.3), left),
       thigh: this.surface(place(body, -half * 0.2, -0.3), left),
       tail: this.surface(new THREE.Vector3(0, (this.box.min.y + this.box.max.y) / 2, this.box.min.z + 0.35), left),
