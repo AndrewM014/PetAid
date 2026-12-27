@@ -394,12 +394,12 @@ const BEST = GRADES.length - 1;
 const SLOW = 1 / 26;
 const QUICK = 1 / 28;
 const STUCK = 0.1;
-/** A grade that was too slow twice is not tried again. */
+/** A grade that was too slow twice, or had a lighter one too slow, is not tried again. */
 const failed = GRADES.map(() => 0);
 let grade = 0;
 let layers = GRADES[0][0];
 let times = [];
-/** Seconds to wait before the next frame. */
+/** No picture is drawn before this time. */
 let rest = 0;
 
 function setGrade(to) {
@@ -423,7 +423,7 @@ function keepUp(dt) {
   const usual = times.sort((a, b) => a - b)[times.length >> 1];
   times = [];
   if (usual > SLOW && grade > 0) {
-    failed[grade] += 1;
+    for (let i = grade; i <= BEST; i++) failed[i] += 1;
     setGrade(usual > STUCK ? 0 : grade - 1);
   } else if (usual < QUICK && grade < BEST) {
     let to = Math.min(BEST, grade + 3);
@@ -432,23 +432,45 @@ function keepUp(dt) {
   }
 }
 
-let drawn = false;
+/**
+ * Pictures the graphics chip has been sent and not finished. iPhones hand out the next frame without waiting
+ * for them, so a slow chip would fall further behind while the frames looked quick.
+ */
+const gl = renderer.getContext();
+let unfinished = [];
+function chipReady() {
+  unfinished = unfinished.filter((sync) => {
+    if (!gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return true;
+    gl.deleteSync(sync);
+    return false;
+  });
+  return unfinished.length < 2;
+}
+
+/** When the last picture was sent, or null once the chip took it. */
+let sent = null;
 function loop(now) {
-  const passed = (now - last) / 1000;
-  last = now;
-  const busy = drawn;
-  drawn = false;
-  if (awake && !document.hidden && !window.__manual && current) {
-    // Where even the least is too much, half the time is left for the rest of the app.
-    if (busy && grade === 0 && passed > STUCK) rest = Math.min(1, passed);
-    else rest -= passed;
-    if (busy) keepUp(passed);
-    if (rest <= 0) {
-      draw(Math.min(0.1, passed));
-      drawn = true;
-    }
-  }
   requestAnimationFrame(loop);
+  const passed = (now - last) / 1000;
+  if (!awake || document.hidden || window.__manual || !current) {
+    sent = null;
+    last = now;
+    return;
+  }
+  if (!chipReady()) return;
+  if (sent !== null) {
+    const took = (now - sent) / 1000;
+    sent = null;
+    // Where even the least is too much, half the time is left for the rest of the app.
+    rest = grade === 0 && took > STUCK ? now + Math.min(1, took) * 1000 : 0;
+    keepUp(took);
+  }
+  if (now < rest) return;
+  last = now;
+  draw(Math.min(0.1, passed));
+  unfinished.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+  gl.flush();
+  sent = now;
 }
 
 function receive(event) {
