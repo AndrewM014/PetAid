@@ -5,8 +5,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Animal } from './animal.js';
 import { createEffects } from './effects.js';
+import { prepareHand } from './hand.js';
 import pets from '../src/data/pets.json';
 import kitFile from '../assets/models/first-aid-kit.glb';
+import handFile from '../assets/viewer/hand.glb';
 
 /** Where the camera looks (an anchor) and from where, in degrees and metres. */
 const VIEWS = {
@@ -74,6 +76,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const PETS = Object.fromEntries(pets.map((pet) => [pet.id, pet]));
 const files = { kit: kitFile };
 const loaded = {};
+const handReady = loader.parseAsync(handFile.slice().buffer, '').then(prepareHand);
 
 /** The app sends each pet's file as base64 the first time that pet is shown. */
 function addFile(name, base64) {
@@ -128,6 +131,37 @@ let clock = 0;
 let last = 0;
 let flight = null;
 let home = null;
+/** Never restarts, so a pet's head does not jump back when the step changes. */
+let lifeTime = 0;
+/** How freely the pet moves now, moving towards what the step allows. */
+let ease = 0;
+/** Seconds since this scene's props arrived. */
+let age = 0;
+/** Rolling from standing to lying, or back. */
+let rolling = null;
+const ROLL_TIME = 0.9;
+/** The camera sways a little until someone turns the model. */
+let sway = 0;
+let swaying = true;
+
+/** Props that hold the pet or cover its head leave it less room to move. */
+const HOLDS = { cupped: 0.4, carrier: 0.6, towelWrap: 0.3, blanket: 0.5, rope: 0.45, bloat: 0.5, tremble: 0.15, cone: 0.7 };
+const AT_HEAD = ['nose', 'mouth', 'muzzle', 'eye', 'neck'];
+const TOUCHES = ['pad', 'fingers', 'coldPack', 'card', 'water', 'brush', 'glow', 'bleeding', 'swelling'];
+
+/** 1 for a pet at ease, less while it is treated, 0 when the step is about a pet that does not move. */
+function freedom(spec) {
+  const names = spec.effects ?? [];
+  if (names.includes('still') || spec.pose === 'side') return 0;
+  let most = 1;
+  for (const name of names) {
+    most = Math.min(most, HOLDS[name] ?? 1);
+    if (['eyeCover', 'torch', 'backBlow', 'thrust', 'breaths'].includes(name)) most = Math.min(most, 0.15);
+    const at = (name === 'glow' && spec.options?.glowAt) || spec.options?.at || (['coldPack', 'card', 'swelling'].includes(name) ? 'muzzle' : 'leg');
+    if (TOUCHES.includes(name)) most = Math.min(most, AT_HEAD.includes(at) ? (name === 'glow' ? 0.5 : 0.18) : 0.55);
+  }
+  return most;
+}
 
 /** The phone took the graphics memory back. The page stays blank, so the app replaces it. */
 let lost = false;
@@ -151,7 +185,8 @@ function place(target, az, el, dist) {
   );
 }
 
-function flyTo(view, instant) {
+const FLY_TIME = 0.75;
+function flyTo(view, instant, seconds = FLY_TIME) {
   home = view;
   const position = place(view.target, view.az, view.el, view.dist);
   if (instant || calm.matches) {
@@ -161,7 +196,7 @@ function flyTo(view, instant) {
     flight = null;
     return;
   }
-  flight = { from: camera.position.clone(), fromTarget: controls.target.clone(), to: position, toTarget: view.target, t: 0 };
+  flight = { from: camera.position.clone(), fromTarget: controls.target.clone(), to: position, toTarget: view.target, t: 0, seconds };
 }
 
 function clearScene() {
@@ -173,12 +208,16 @@ function clearScene() {
 
 async function show(spec) {
   const id = ++request;
-  const model = await load(spec.model);
+  const [model] = await Promise.all([load(spec.model), handReady]);
   if (id !== request) return;
   const first = current === null;
-  const changedPose = !first && (current.pose !== spec.pose || current.model !== spec.model);
+  const samePet = !first && current.model === spec.model;
+  const changedPose = !first && (current.pose !== spec.pose || !samePet);
+  const kept = samePet && !changedPose ? current.names ?? [] : [];
   clearScene();
   clock = 0;
+  age = 0;
+  rolling = null;
 
   if (spec.model === 'kit') {
     const box = new THREE.Box3().setFromObject(model);
@@ -190,19 +229,26 @@ async function show(spec) {
     return;
   }
 
+  const before = samePet && changedPose && model.rigged && !calm.matches ? model.snapshot() : null;
   model.pose(spec.pose);
+  model.joy = spec.options?.happy ? 1.8 : 1;
+  if (before) rolling = { from: before, to: model.snapshot(), t: 0 };
+  if (!samePet) ease = freedom(spec);
   scene.add(model.root);
   const names = [...(spec.effects ?? [])];
   const moves = ['compress', 'breaths', 'panting', 'breathing', 'still'];
-  const effects = createEffects(
-    [
+  const wanted = [
       ...(model.pet.perch && !names.some((n) => ['carrier', 'dish', 'cupped', 'towelWrap'].includes(n)) ? ['perch'] : []),
       ...(['fish'].includes(model.pet.kind) && !names.includes('tank') ? ['tank'] : []),
       ...(names.some((n) => moves.includes(n)) ? [] : ['breathing']), ...names.filter((n) => n !== 'still'),
-    ],
+  ];
+  const effects = createEffects(
+    wanted,
     { animal: model, anchors: model.anchors, pose: spec.pose, state: { bpm: 110, ...spec.options } },
+    // The perch and the tank belong to the pet, so they are there from the start.
+    [...kept, 'perch', ...(names.includes('tank') ? [] : ['tank'])],
   );
-  effects.update(0);
+  effects.update(0, 0);
   scene.add(effects.parent);
 
   const marks = (spec.marks ?? []).map((mark) => {
@@ -219,9 +265,9 @@ async function show(spec) {
       text.addEventListener('click', () => send({ type: 'mark', id: mark.id }));
     }
     labels.append(el);
-    return { el, point: anchor.point.clone().addScaledVector(anchor.normal, mark.out ?? 0.05), below: mark.below };
+    return { el, at: mark.at, rest: anchor.point.clone().addScaledVector(anchor.normal, mark.out ?? 0.05), below: mark.below, point: new THREE.Vector3() };
   });
-  current = { animal: model, object: model.root, model: spec.model, pose: spec.pose, effects, marks };
+  current = { animal: model, object: model.root, model: spec.model, pose: spec.pose, effects, marks, names: wanted, freedom: freedom(spec) };
 
   let view;
   if (model.rigged) {
@@ -230,7 +276,9 @@ async function show(spec) {
   } else {
     view = stillView(model, spec.view ?? 'full');
   }
-  flyTo({ ...view, az: spec.turn ?? view.az }, first || changedPose);
+  // The camera travels between steps, but not from one pet to another.
+  flyTo({ ...view, az: spec.turn ?? view.az }, first || !samePet, before ? ROLL_TIME : FLY_TIME);
+  swaying = true;
   send({ type: 'shown' });
 }
 
@@ -283,25 +331,82 @@ function placeMarks() {
 
 function draw(dt) {
   if (!current) return;
-  if (playing && !calm.matches) clock += dt;
+  const moving = playing && !calm.matches;
+  if (rolling) {
+    rolling.t = Math.min(1, rolling.t + dt / ROLL_TIME);
+  } else {
+    if (moving) clock += dt;
+    // Props arrive even while paused. With reduced motion they are simply there.
+    age = calm.matches ? 99 : age + dt;
+  }
+  if (moving) lifeTime += dt;
   if (flight) {
-    flight.t = Math.min(1, flight.t + dt / 0.55);
-    const t = 1 - (1 - flight.t) ** 3;
+    flight.t = Math.min(1, flight.t + dt / flight.seconds);
+    const t = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (2 - 2 * flight.t) ** 3 / 2;
     camera.position.lerpVectors(flight.from, flight.to, t);
     controls.target.lerpVectors(flight.fromTarget, flight.toTarget, t);
     if (flight.t === 1) flight = null;
   }
   if (current.model === 'kit' && playing && !calm.matches) current.object.rotation.y = Math.sin(clock * 0.5) * 0.5;
   controls.update();
-  current.effects?.update(clock);
+  if (current.animal) movePet(dt);
+  // Seen from a slightly different side all the time, the model reads as solid.
+  sway = THREE.MathUtils.lerp(sway, swaying && !calm.matches ? 1 : 0, Math.min(1, dt * 3));
+  const from = camera.position.clone();
+  camera.position.sub(controls.target).applyAxisAngle(UP, Math.sin(lifeTime * 0.32) * 0.07 * sway).add(controls.target);
+  camera.lookAt(controls.target);
+  camera.updateMatrixWorld();
   renderer.render(scene, camera);
   placeMarks();
+  camera.position.copy(from);
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const carried = new THREE.Matrix4();
+function movePet(dt) {
+  const { animal, effects, marks } = current;
+  ease = THREE.MathUtils.lerp(ease, current.freedom, Math.min(1, dt * 2.5));
+  if (ease < 0.002 && !current.freedom) ease = 0;
+  animal.jolt = 0;
+  effects.update(clock, age);
+  animal.live(lifeTime, ease);
+  if (rolling) {
+    const t = rolling.t;
+    animal.blend(rolling.from, rolling.to, t * t * (3 - 2 * t));
+    if (t === 1) rolling = null;
+  }
+  animal.root.updateMatrixWorld(true);
+  effects.parent.visible = !rolling && !current.bare;
+  labels.style.opacity = rolling ? 0 : 1;
+  effects.place(age);
+  for (const mark of marks) mark.point.copy(mark.rest).applyMatrix4(animal.carry(mark.at, carried));
+}
+
+/** Phones that cannot keep up get fewer pixels, not fewer frames. */
+const SLOW = 1 / 32;
+let frames = 0;
+let spent = 0;
+function keepUp(dt) {
+  if (dt > 0.25) return;
+  frames += 1;
+  spent += dt;
+  if (frames < 50) return;
+  const ratio = renderer.getPixelRatio();
+  if (spent / frames > SLOW && ratio > 1) {
+    renderer.setPixelRatio(Math.max(1, ratio - 0.35));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
+  frames = 0;
+  spent = 0;
 }
 
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const passed = (now - last) / 1000;
   last = now;
-  if (awake && !document.hidden && !window.__manual) draw(dt);
+  if (awake && !document.hidden && !window.__manual) {
+    draw(Math.min(0.05, passed));
+    keepUp(passed);
+  }
   requestAnimationFrame(loop);
 }
 
@@ -326,11 +431,15 @@ function receive(event) {
     controls.enabled = message.turnable;
     canvas.style.touchAction = message.turnable ? 'none' : 'pan-y';
   }
-  if (message.type === 'reset' && home) flyTo(home);
+  if (message.type === 'reset' && home) {
+    flyTo(home);
+    swaying = true;
+  }
 }
 
 controls.addEventListener('start', () => {
   flight = null;
+  swaying = false;
   send({ type: 'touched' });
 });
 window.addEventListener('resize', resize);
@@ -347,14 +456,17 @@ window.petaid = {
   /** Only the pet, for the pictures in the pet picker. */
   bare() {
     ground.visible = false;
-    if (current.effects) current.effects.parent.visible = false;
+    current.bare = true;
   },
   current: () => current,
   show,
-  frame(time) {
+  frame(time, since = 99, roll = 1) {
     window.__manual = true;
-    clock = time;
-    flight = null;
+    clock = lifeTime = time;
+    age = since;
+    ease = current.freedom ?? 0;
+    sway = 0;
+    if (rolling) rolling.t = roll;
     if (home) flyTo(home, true);
     draw(0);
   },

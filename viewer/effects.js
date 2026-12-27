@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { hand } from './hand.js';
 import * as P from './props.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ease = (t) => t * t * (3 - 2 * t);
+const scaleBy = new THREE.Vector3();
 
 /** Turn an object so its +y points along `normal`. */
 function align(object, normal) {
@@ -16,36 +19,41 @@ function dispose(group) {
   });
 }
 
-/** A run of small drops from `from` to `to`, optionally spread out on landing. */
-function drops({ from, to, count = 46, colour = P.COLOURS.water, size = 0.055, speed = 1.5, spread = 0.18, fall = 0.5 }) {
+/** A stream of drops from `from` to `to` that splash and run off, optionally spread out. */
+function drops({ from, to, count = 60, colour = P.COLOURS.water, size = 0.05, speed = 1.5, spread = 0.18, fall = 0.5 }) {
   const mesh = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(size, 0),
-    P.material(colour, { roughness: 0.3 }),
+    new THREE.SphereGeometry(size, 8, 6),
+    P.material(colour, { roughness: 0.08, envMapIntensity: 1.6 }),
     count,
   );
   mesh.frustumCulled = false;
   const seeds = Array.from({ length: count }, (_, i) => ({
-    t: i / count,
+    t: (i * 0.618) % 1,
     x: Math.sin(i * 12.9) * spread,
     z: Math.cos(i * 7.3) * spread,
+    big: 0.65 + ((i * 0.37) % 1) * 0.6,
   }));
   const m = new THREE.Matrix4();
   const p = new THREE.Vector3();
   const update = (time) => {
     seeds.forEach((s, i) => {
       const t = (time * speed + s.t) % 1;
-      if (t < 0.7) {
-        p.lerpVectors(from, to, ease(t / 0.7));
-        p.x += s.x * 0.5;
-        p.z += s.z * 0.5;
+      if (t < 0.62) {
+        // Falling: slow at the lip, faster and longer on the way down.
+        const u = t / 0.62;
+        p.lerpVectors(from, to, u);
+        p.y = THREE.MathUtils.lerp(from.y, to.y, u * u);
+        p.x += s.x * (0.25 + u * 0.5);
+        p.z += s.z * (0.25 + u * 0.5);
+        m.makeScale(s.big * (1 - u * 0.3), s.big * (1 + u * 1.6), s.big * (1 - u * 0.3)).setPosition(p);
       } else {
-        const after = (t - 0.7) / 0.3;
+        const after = (t - 0.62) / 0.38;
         p.copy(to);
-        p.x += s.x * (0.5 + after * 4);
-        p.z += s.z * (0.5 + after * 4);
-        p.y -= after * after * fall * 2;
+        p.x += s.x * (0.75 + after * 3.6);
+        p.z += s.z * (0.75 + after * 3.6);
+        p.y += Math.sin(Math.min(1, after * 2) * Math.PI) * 0.12 * s.big - after * after * fall * 2;
+        m.makeScale(1, 1, 1).scale(scaleBy.setScalar(s.big * 0.75 * (1 - after * 0.8))).setPosition(p);
       }
-      m.makeScale(1, t < 0.7 ? 1.5 : 1, 1).setPosition(p);
       mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -54,42 +62,94 @@ function drops({ from, to, count = 46, colour = P.COLOURS.water, size = 0.055, s
   return { object: mesh, update };
 }
 
+/**
+ * The outline of the front left leg along a curve. The answer maps (how far up,
+ * angle, distance off the skin) to a point in the world.
+ */
+function legProfile(animal, curve) {
+  const rows = 9;
+  const sides = 12;
+  const lines = Array.from({ length: rows }, (_, r) => {
+    const t = r / (rows - 1);
+    const up = curve.getTangentAt(t);
+    const x = new THREE.Vector3(1, 0, 0).addScaledVector(up, -up.x).normalize();
+    return { centre: curve.getPointAt(t), up, x, z: new THREE.Vector3().crossVectors(x, up), far: new Array(sides).fill(0) };
+  });
+  const v = new THREE.Vector3();
+  for (const mesh of animal.meshes) {
+    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+      mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+      for (const line of lines) {
+        const x = v.x - line.centre.x;
+        const y = v.y - line.centre.y;
+        const z = v.z - line.centre.z;
+        if (Math.abs(x) > 0.42 || Math.abs(z) > 0.42 || Math.abs(x * line.up.x + y * line.up.y + z * line.up.z) > 0.07) continue;
+        const px = x * line.x.x + y * line.x.y + z * line.x.z;
+        const pz = x * line.z.x + y * line.z.y + z * line.z.z;
+        const side = Math.round((Math.atan2(pz, px) / (Math.PI * 2) + 1) * sides) % sides;
+        const far = Math.hypot(px, pz);
+        if (far < 0.4) line.far[side] = Math.max(line.far[side], far);
+      }
+    }
+  }
+  for (const line of lines) {
+    const known = line.far.filter(Boolean);
+    const mean = known.reduce((sum, f) => sum + f, 0) / (known.length || 1) || 0.22;
+    line.far = line.far.map((f) => f || mean);
+    line.far = line.far.map((f, i) => Math.max(f, (line.far[(i + 1) % sides] + line.far[(i + sides - 1) % sides]) / 2));
+  }
+  const ends = [new THREE.Vector3(), new THREE.Vector3()];
+  return (t, angle, off, target) => {
+    const row = Math.min(rows - 2, Math.floor(t * (rows - 1)));
+    const part = t * (rows - 1) - row;
+    const turn = ((angle / (Math.PI * 2)) % 1) * sides;
+    const s = Math.floor(turn);
+    for (const k of [0, 1]) {
+      const line = lines[row + k];
+      const far = THREE.MathUtils.lerp(line.far[s % sides], line.far[(s + 1) % sides], turn - s) + off;
+      ends[k].copy(line.centre).addScaledVector(line.x, Math.cos(angle) * far).addScaledVector(line.z, Math.sin(angle) * far);
+    }
+    return target.lerpVectors(ends[0], ends[1], part);
+  };
+}
+
 const effects = {
   /** Compressions. Two stacked hands for a dog, one wrapped hand for a cat. */
   compress({ animal, anchors, state }) {
     const group = new THREE.Group();
     const { point } = anchors.chest;
     const small = animal.species === 'cat';
+    let over;
     if (small) {
-      const over = P.hand({ curl: 1.05, thumb: 1.1 });
+      over = hand({ curl: 1.0, thumb: 1.1, arm: 0.9 });
       over.rotation.y = -Math.PI / 2;
-      over.position.set(-0.05, 0.12, 0);
+      over.position.set(-0.05, 0.16, 0);
       group.add(over);
     } else {
-      const lower = P.hand({ curl: -0.05, thumb: 0.9 });
-      lower.position.set(0, 0.14, 0);
-      lower.rotation.y = 0.35;
-      const upper = P.hand({ curl: 0.2, mirror: true });
-      upper.position.set(0.02, 0.33, -0.02);
-      upper.rotation.y = -0.25;
-      group.add(lower, upper);
-      for (const [x, tilt] of [[-0.05, 0.22], [0.05, -0.22]]) {
-        const arm = P.forearm(1.7);
-        arm.position.set(x, 0.42, -0.3);
-        arm.rotation.set(-0.12, 0, tilt);
-        group.add(arm);
-      }
+      // Heel of one hand on the ribs, the other on top with its fingers hooked, arms straight.
+      const lower = hand({ curl: 0.02, thumb: 0.9, arm: 1.9, wrist: 1.35 });
+      lower.position.set(0, 0.11, 0.12);
+      lower.rotation.y = 0.3;
+      over = hand({ curl: 0.5, mirror: true, arm: 1.9, wrist: 1.3 });
+      over.position.set(0.02, 0.29, 0.08);
+      over.rotation.y = -0.3;
+      group.add(lower, over);
     }
     const down = new THREE.Vector3();
+    const bulge = new THREE.Vector3();
     return {
       object: group,
       update(time) {
-        const beat = (time * state.bpm) / 60;
-        const phase = beat % 1;
-        const press = phase < 0.45 ? ease(phase / 0.45) : 1 - ease((phase - 0.45) / 0.55);
+        const phase = ((time * state.bpm) / 60) % 1;
+        // Down quickly, then all the way back up.
+        const press = phase < 0.42 ? ease(phase / 0.42) : 1 - ease((phase - 0.42) / 0.58);
         const depth = press * (small ? 0.24 : 0.36);
         group.position.copy(point).setY(point.y - depth);
+        over.bend((small ? 0.95 : 0.45) + press * 0.18);
+        animal.jolt = press;
         animal.push(0, point, down.set(0, -depth, 0), 0.62);
+        // What is pressed in at the ribs comes out at the belly.
+        animal.push(2, anchors.flank.point, bulge.set(0, press * (small ? 0.05 : 0.08), 0), 0.7);
       },
     };
   },
@@ -97,10 +157,12 @@ const effects = {
   /** Quick firm pushes on the side of the ribs. */
   ribPush({ animal, anchors }) {
     const group = new THREE.Group();
-    const left = P.hand({ curl: 0.2 });
-    left.position.set(0, 0.1, 0.26);
-    const right = P.hand({ curl: 0.2, mirror: true });
-    right.position.set(0, 0.1, -0.36);
+    const left = hand({ curl: 0.2 });
+    left.position.set(0, 0.1, 0.24);
+    left.rotation.y = Math.PI / 2;
+    const right = hand({ curl: 0.2, mirror: true });
+    right.position.set(0, 0.1, -0.3);
+    right.rotation.y = Math.PI / 2;
     group.add(left, right);
     const { point } = anchors.bellySide;
     const down = new THREE.Vector3();
@@ -120,28 +182,39 @@ const effects = {
   breaths({ animal, anchors }) {
     const group = new THREE.Group();
     const nose = anchors.nose.point;
-    const puffs = Array.from({ length: 7 }, () => {
-      const puff = P.mesh(new THREE.IcosahedronGeometry(0.1, 1), P.COLOURS.air, { transparent: true, opacity: 0.85 });
-      group.add(puff);
-      return puff;
-    });
-    const hold = P.hand({ curl: 1.1, thumb: 1.2 });
-    hold.position.copy(anchors.muzzle.point).add(new THREE.Vector3(-0.08, 0.1, 0));
+    const count = 26;
+    const air = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({ color: P.COLOURS.air, transparent: true, opacity: 0.6, depthWrite: false }),
+      count,
+    );
+    air.frustumCulled = false;
+    group.add(air);
+    const hold = hand({ curl: 1.05, thumb: 1.2, arm: 0.7 });
+    hold.position.copy(anchors.muzzle.point).add(new THREE.Vector3(-0.08, 0.14, -0.02));
     hold.rotation.y = -Math.PI / 2;
     group.add(hold);
     const rise = new THREE.Vector3();
+    const at = new THREE.Vector3();
+    const matrix = new THREE.Matrix4();
     return {
       object: group,
       update(time) {
         const t = (time % 2.4) / 2.4;
         const breath = t < 0.45 ? ease(t / 0.45) : Math.max(0, 1 - ease((t - 0.45) / 0.45));
-        puffs.forEach((puff, i) => {
-          const along = (t / 0.45) * 1.6 - i * 0.16;
-          puff.visible = along > 0 && along < 1;
-          puff.position.copy(nose).add(new THREE.Vector3(Math.sin(i) * 0.05, 0.02, 0.9 * (1 - along)));
-          puff.scale.setScalar(1.3 - along * 0.8);
-        });
-        animal.push(1, anchors.chest.point, rise.set(0, breath * 0.2, 0), 0.9);
+        for (let i = 0; i < count; i++) {
+          // A cone of air that narrows into the nostrils.
+          const along = (t / 0.45) * 1.7 - (i / count) * 0.7;
+          const wide = 0.24 * (1 - along) + 0.03;
+          const inside = along > 0 && along < 1;
+          const size = inside ? Math.sin(along * Math.PI) ** 0.5 : 0;
+          at.set(Math.sin(i * 2.4) * wide, Math.cos(i * 2.4) * wide * 0.7 + 0.02, 1.15 * (1 - along)).add(nose);
+          matrix.makeScale(size, size, size * 1.7).setPosition(at);
+          air.setMatrixAt(i, matrix);
+        }
+        air.instanceMatrix.needsUpdate = true;
+        hold.bend(1.05 + breath * 0.12);
+        animal.push(1, anchors.chest.point, rise.set(0, breath * 0.22, 0), 0.9);
       },
     };
   },
@@ -166,7 +239,8 @@ const effects = {
   },
 
   tremble({ animal }) {
-    return { update: (time) => animal.tremble(time, 0.07) };
+    animal.tremble(0.07);
+    return {};
   },
 
   /** A swollen belly. */
@@ -196,9 +270,9 @@ const effects = {
   /** Hands sliding up and in below the ribs of a standing dog. */
   thrust({ animal, anchors }) {
     const group = new THREE.Group();
-    const fist = P.hand({ curl: 1.35, thumb: 1.3 });
+    const fist = hand({ curl: 1.35, thumb: 1.3 });
     fist.rotation.set(Math.PI, 0, 0);
-    const cover = P.hand({ curl: 1.0, thumb: 1.1, mirror: true });
+    const cover = hand({ curl: 1.0, thumb: 1.1, mirror: true });
     cover.rotation.set(Math.PI, 0.2, 0);
     cover.position.set(0, -0.2, 0.02);
     group.add(fist, cover);
@@ -216,7 +290,7 @@ const effects = {
   },
 
   backBlow({ anchors, pose }) {
-    const palm = P.hand({ curl: 0.1 });
+    const palm = hand({ curl: 0.1 });
     const { point } = anchors.shoulders;
     palm.rotation.y = -Math.PI / 2;
     return {
@@ -252,17 +326,22 @@ const effects = {
   pad({ animal, anchors, state }) {
     const spot = anchors[state.at ?? 'leg'];
     const group = new THREE.Group();
-    const gauze = P.mesh(new THREE.BoxGeometry(0.62, 0.1, 0.52), P.COLOURS.gauze);
-    const palm = P.hand({ curl: 0.5 });
+    const gauze = P.mesh(new RoundedBoxGeometry(0.62, 0.1, 0.52, 3, 0.045), P.COLOURS.gauze);
+    const palm = hand({ curl: 0.5 });
     palm.scale.setScalar(0.72 * animal.hand);
     palm.rotation.y = Math.PI / 2 + 0.5;
     group.add(gauze, palm);
+    const press = new THREE.Vector3();
     group.position.copy(spot.point);
     align(group, spot.normal);
     return {
       object: group,
       update(time) {
-        palm.position.y = 0.08 + 0.09 * animal.hand + (0.5 + 0.5 * Math.sin(time * 1.8)) * 0.025;
+        const firm = 0.5 - 0.5 * Math.cos(time * 1.8);
+        palm.position.y = 0.08 + 0.09 * animal.hand - firm * 0.03;
+        palm.bend(0.42 + firm * 0.14);
+        gauze.scale.y = 1 - firm * 0.3;
+        animal.push(2, spot.point, press.copy(spot.normal).multiplyScalar(-0.035 * firm), 0.3);
       },
     };
   },
@@ -278,32 +357,52 @@ const effects = {
     return { object: group };
   },
 
-  /** Bandage turns that wind around the lower leg. */
+  /** A bandage that winds up the lower leg from the paw, off its roll. */
   wrap({ animal }) {
     const group = new THREE.Group();
     const top = animal.bone('FrontLowerLegL');
     const ankle = animal.bone('IKFrontLegL');
     const toe = animal.bone('FFL');
-    const path = [toe.clone().setY(0.14), ankle, ankle.clone().lerp(top, 0.55)];
-    const curve = new THREE.CatmullRomCurve3(path);
-    const turns = 9;
-    const rings = Array.from({ length: turns }, (_, i) => {
-      const t = i / (turns - 1);
-      const ring = P.mesh(
-        new THREE.CylinderGeometry(0.235 - t * 0.02, 0.24 - t * 0.02, 0.15, 12),
-        i % 2 ? '#ffffff' : '#e6eef0',
-      );
-      ring.position.copy(curve.getPointAt(t));
-      ring.quaternion.setFromUnitVectors(UP, curve.getTangentAt(t));
-      ring.rotateZ(i % 2 ? 0.12 : -0.12);
-      group.add(ring);
-      return ring;
-    });
+    const curve = new THREE.CatmullRomCurve3([toe.clone().setY(0.16), ankle, ankle.clone().lerp(top, 0.62)]);
+    const around = legProfile(animal, curve);
+    const turns = 7;
+    const steps = turns * 30;
+    const wide = 0.24;
+    const at = new THREE.Vector3();
+    const next = new THREE.Vector3();
+    const positions = [];
+    const colours = [];
+    const index = [];
+    const band = wide / curve.getLength();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      for (let k = 0; k <= 2; k++) {
+        // Each turn lies on the last one, so its lower edge sits a little further out.
+        around(THREE.MathUtils.clamp(t * (1 - band) + (k / 2) * band, 0, 1), t * turns * Math.PI * 2, 0.045 - k * 0.012, at);
+        positions.push(at.x, at.y, at.z);
+        colours.push(...(k === 0 ? [0.72, 0.78, 0.8] : [1, 1, 1]));
+      }
+      if (i < steps) for (const k of [0, 1]) index.push(i * 3 + k, i * 3 + k + 1, i * 3 + k + 3, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    group.add(P.mesh(geometry, '#ffffff', { side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 }));
+    const roll = P.mesh(new THREE.CylinderGeometry(0.1, 0.1, wide, 18), '#ffffff', { roughness: 0.95 });
+    group.add(roll);
     return {
       object: group,
       update(time) {
-        const shown = Math.min(turns, ((time % 7) / 4) * turns);
-        rings.forEach((ring, i) => (ring.visible = i < shown || time === 0));
+        const t = time === 0 ? 1 : Math.min(1, (time % 9) / 6.5);
+        geometry.setDrawRange(0, Math.floor(t * steps) * 12);
+        roll.visible = t < 1;
+        const mid = t * (1 - band) + band / 2;
+        around(mid, t * turns * Math.PI * 2, 0.13, roll.position);
+        around(Math.min(1, mid + 0.05), t * turns * Math.PI * 2, 0.13, next);
+        roll.quaternion.setFromUnitVectors(UP, next.sub(roll.position).normalize());
+        roll.scale.set(1 - t * 0.4, 1, 1 - t * 0.4);
       },
     };
   },
@@ -429,7 +528,28 @@ const effects = {
     heights.forEach((y, i) => position.setY(i, y));
     geometry.computeVertexNormals();
     group.add(cloth);
-    return { object: group };
+    const highest = Math.max(...heights);
+    let settled = false;
+    return {
+      object: group,
+      update(time, age) {
+        // It comes down flat, touches the back first, then the edges fall and settle.
+        if (settled && age >= 1.6) return;
+        settled = age >= 1.6;
+        const drop = ease(Math.min(1, age / 0.7));
+        const flat = highest + 1.5 * (1 - drop) + 0.06;
+        for (let i = 0; i < heights.length; i++) {
+          const x = position.getX(i);
+          const z = position.getZ(i);
+          const hang = (highest - heights[i]) / Math.max(0.1, highest);
+          const fall = ease(THREE.MathUtils.clamp((age - 0.4 - hang * 0.25) / 0.7, 0, 1));
+          const ripple = Math.sin(x * 5 + z * 4 + age * 9) * 0.05 * (1 - fall);
+          position.setY(i, Math.max(heights[i], THREE.MathUtils.lerp(flat + ripple, heights[i], fall)));
+        }
+        position.needsUpdate = true;
+        geometry.computeVertexNormals();
+      },
+    };
   },
 
   board({ pose, animal }) {
@@ -512,6 +632,7 @@ const effects = {
       object: snake,
       update(time) {
         snake.rotation.y = -2.75 + Math.sin(time * 1.3) * 0.06;
+        snake.slither(time);
       },
     };
   },
@@ -577,14 +698,22 @@ const effects = {
     const pack = P.mesh(new THREE.SphereGeometry(0.3, 10, 8), '#8fc7ea');
     pack.scale.set(1, 0.4, 1.1);
     pack.position.y = 0.08;
-    const palm = P.hand({ curl: 0.6 });
+    const palm = hand({ curl: 0.6 });
     palm.position.set(-0.05, 0.24, -0.06);
     palm.scale.setScalar(0.66 * animal.hand);
     palm.rotation.y = Math.PI / 2 + 0.7;
     group.add(pack, palm);
     group.position.copy(spot.point);
     align(group, spot.normal);
-    return { object: group };
+    return {
+      object: group,
+      update(time) {
+        const firm = 0.5 - 0.5 * Math.cos(time * 1.4);
+        pack.scale.y = 0.4 - firm * 0.05;
+        palm.position.y = 0.24 - firm * 0.02;
+        palm.bend(0.55 + firm * 0.1);
+      },
+    };
   },
 
   toxins({ anchors }) {
@@ -619,13 +748,22 @@ const effects = {
   /** Two fingers feeling for a pulse or lifting a lip. */
   fingers({ animal, anchors, state }) {
     const spot = anchors[state.at ?? 'thigh'];
-    const palm = P.hand({ curl: 0.45 });
+    const palm = hand({ curl: 0.45 });
     palm.position.copy(spot.point).addScaledVector(spot.normal, 0.42 * animal.hand);
     palm.scale.setScalar(animal.hand);
     const target = spot.point.clone();
     palm.lookAt(target);
     palm.rotateX(-0.35);
-    return { object: palm };
+    const rest = palm.position.clone();
+    return {
+      object: palm,
+      update(time) {
+        // The fingertips feel, rest, and feel again.
+        const feel = Math.max(0, Math.sin(time * 1.5)) ** 2;
+        palm.bend(0.4 + feel * 0.16);
+        palm.position.copy(rest).addScaledVector(spot.normal, -0.05 * feel * animal.hand);
+      },
+    };
   },
 
   /** Moist cover held over the eye without pressing. */
@@ -834,19 +972,21 @@ const effects = {
   /** Two cupped hands under the body. */
   cupped({ animal, anchors }) {
     const group = new THREE.Group();
+    const palms = [];
     const size = animal.hand;
     const middle = anchors.heart.point;
     const low = animal.surface(new THREE.Vector3(0, Math.max(0.35, middle.y * 0.7), middle.z), [1, 0, 0]).point;
     for (const side of [1, -1]) {
-      const palm = P.hand({ curl: 0.55, thumb: 0.5, mirror: side < 0 });
+      const palm = hand({ curl: 0.55, thumb: 0.5, mirror: side < 0 });
       palm.scale.multiplyScalar(size);
       const holder = new THREE.Group();
       holder.add(palm);
+      palms.push(palm);
       palm.rotation.z = side * -1.95;
       holder.position.set(side * (Math.max(low.x, 0.25) + 0.08 * size), low.y, middle.z - 0.1 * size);
       group.add(holder);
     }
-    return { object: group };
+    return { object: group, update: (time) => palms.forEach((palm) => palm.bend(0.55 + Math.sin(time * 1.3) * 0.04)) };
   },
 
   /** Hay, greens and a pellet or two in front of the nose. */
@@ -884,7 +1024,7 @@ const effects = {
     const rope = P.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([from, sag, to]), 30, 0.035, 8), P.COLOURS.alert);
     const group = new THREE.Group();
     group.add(rope);
-    const palm = P.hand({ curl: 1.2, thumb: 1.1 });
+    const palm = hand({ curl: 1.2, thumb: 1.1 });
     palm.scale.setScalar(0.5);
     palm.position.copy(to);
     palm.rotation.y = Math.PI;
@@ -916,20 +1056,70 @@ const effects = {
 
 export const EFFECT_NAMES = Object.keys(effects);
 
-/** Build every effect a step asks for. Unknown names are an error, not silence. */
-export function createEffects(names, context) {
+/** The place each prop is fixed to, so it moves with the skin. */
+const FIXED_AT = {
+  pad: 'leg', bleeding: 'leg', bite: 'leg', brush: 'leg', fingers: 'thigh', burn: 'flank', dressing: 'flank',
+  coldPack: 'muzzle', card: 'muzzle', no: 'chest', glow: 'chest', eyeCover: 'eye', cone: 'nose', rope: 'mouth',
+};
+/** These ignore the step's `at`. */
+const ALWAYS_THERE = new Set(['eyeCover', 'cone', 'rope']);
+/** Hands and tools come in from outside the body. The rest grows from where it stands. */
+const REACH = {
+  compress: [0, 1.5, 0], ribPush: [0.2, 1.2, 0], breaths: [-0.3, 0.8, 0], thrust: [1.1, -0.1, 0], backBlow: [0, 0.6, 0], torch: [0.4, 0.2, 0.9],
+  pad: [0.8, 0.4, 0.4], coldPack: [0.7, 0.5, 0.3], fingers: [0.7, 0.5, 0.3], eyeCover: [0.5, 0.2, 0.5], cupped: [0, -0.7, 0], card: [0.6, 0.4, 0.3],
+  brush: [0.5, 0.7, 0.3], wrap: [0, 0, 0],
+};
+const GROWS = new Set(['bowl', 'board', 'carrier', 'towel', 'cushions', 'toxins', 'phone', 'testKit', 'lamp', 'thermometer', 'dish', 'food', 'no', 'dressing', 'cone', 'airflow', 'tank', 'snake', 'bee', 'freshWater']);
+/** How long a hand takes to arrive. Its own movement starts after that. */
+export const REACH_TIME = 0.6;
+
+/** Build every effect a step asks for. Unknown names are an error, not silence. `kept` were already on the stage. */
+export function createEffects(names, context, kept = []) {
   const parent = new THREE.Group();
-  const updates = [];
-  for (const name of names) {
+  const { animal, state } = context;
+  const parts = names.map((name) => {
     const make = effects[name];
     if (!make) throw new Error(`Unknown effect: ${name}`);
     const { object, update } = make(context);
-    if (object) parent.add(object);
-    if (update) updates.push(update);
-  }
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    if (object) holder.add(object);
+    parent.add(holder);
+    let fixed = FIXED_AT[name];
+    if (fixed && !ALWAYS_THERE.has(name)) fixed = (name === 'glow' && state.glowAt) || state.at || fixed;
+    return { name, object, update, holder, fixed, stays: kept.includes(name) };
+  });
+  const enter = new THREE.Matrix4();
+  const at = new THREE.Vector3();
   return {
     parent,
-    update: (time) => updates.forEach((u) => u(time)),
+    update(time, age = 99) {
+      for (const { name, update, stays } of parts) {
+        const wait = REACH[name] && !stays && age < 90 ? REACH_TIME : 0;
+        update?.(Math.max(0, time - wait), stays ? 99 : age);
+      }
+    },
+    /** Put everything where the pet is now. Call after the pet has moved. */
+    place(age = 99) {
+      for (const { name, object, holder, fixed, stays } of parts) {
+        if (!object) continue;
+        if (fixed) animal.carry(fixed, holder.matrix);
+        else holder.matrix.identity();
+        const t = stays ? 1 : Math.min(1, age / REACH_TIME);
+        if (t < 1 && REACH[name]) {
+          const left = (1 - t) ** 3;
+          holder.matrix.multiply(enter.makeTranslation(...REACH[name].map((v) => v * left)));
+        } else if (t < 1 && GROWS.has(name)) {
+          // A small overshoot, as if it was set down.
+          const u = t - 1;
+          const size = Math.max(0.001, 1 + 2.2 * u ** 3 + 1.2 * u ** 2);
+          at.copy(object.position);
+          holder.matrix.multiply(enter.makeTranslation(at.x, at.y, at.z))
+            .multiply(enter.makeScale(size, size, size)).multiply(enter.makeTranslation(-at.x, -at.y, -at.z));
+        }
+        holder.matrixWorldNeedsUpdate = true;
+      }
+    },
     dispose: () => dispose(parent),
   };
 }

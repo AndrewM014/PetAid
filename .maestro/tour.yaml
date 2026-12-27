@@ -1,0 +1,51 @@
+# Opens the app and looks at the 3D model on the main screens.
+# maestro test .maestro/tour.yaml
+appId: com.petaid
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "What’s wrong?"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 12000
+- takeScreenshot: 1-home
+- scrollUntilVisible:
+    element: "Not breathing.*"
+    timeout: 40000
+- tapOn: "Not breathing.*"
+- extendedWaitUntil:
+    visible: "Call vet"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 2-guide
+- tapOn: "Next"
+- tapOn: "Next"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 3-guide-step-3
+- tapOn: "Next"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 4-guide-step-4
+- assertNotVisible: "The 3D model did not open.*"
+- tapOn: "Back to all guides"
+- tapOn: "Kit.*"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 5-kit
+- tapOn: "Call a vet.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 6-vet
+- tapOn: "First aid.*"
+- tapOn: "Choose another pet.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 7-pets
+- tapOn: "Goldfish"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 8-goldfish
+- assertNotVisible: "The 3D model did not open.*"

@@ -39,7 +39,7 @@ export interface SceneSpec {
   effects?: Effect[];
   /** `id` makes a label tappable. */
   marks?: { at: Place; label: string; below?: boolean; out?: number; id?: string }[];
-  options?: { at?: Place; glowAt?: Place; glowOut?: number; swellAt?: Place; bpm?: number; deep?: number; level?: number; cloudy?: boolean };
+  options?: { at?: Place; glowAt?: Place; glowOut?: number; swellAt?: Place; bpm?: number; deep?: number; level?: number; cloudy?: boolean; /** A pet with nothing wrong: a dog wags its tail. */ happy?: boolean };
 }
 
 export interface Step {

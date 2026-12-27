@@ -32,7 +32,7 @@ export default function HomeScreen() {
   const openGuide = useCallback((id: string) => navigation.navigate('Guide', { id }), [navigation]);
   const guides = useMemo(() => guidesFor(pet), [pet]);
   const scene = useMemo(
-    (): SceneSpec & { model: string } => ({ pose: 'stand', view: 'full', model: pet.id, marks: bodyMap(pet, guides.map((g) => g.id)) }),
+    (): SceneSpec & { model: string } => ({ pose: 'stand', view: 'full', model: pet.id, options: { happy: true }, marks: bodyMap(pet, guides.map((g) => g.id)) }),
     [pet, guides],
   );
   const searching = query.trim() !== '';

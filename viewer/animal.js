@@ -1,6 +1,16 @@
 import * as THREE from 'three';
+import { habits, Life, look } from './life.js';
 
-const PRESS_SLOTS = 3;
+/** 0 presses, 1 breathes, 2 swells, 3 is the throat of a frog. */
+const PRESS_SLOTS = 4;
+const offset = new THREE.Vector3();
+const moved = new THREE.Vector3();
+const turned = new THREE.Quaternion();
+const spinBy = new THREE.Quaternion();
+
+/** The bone under each place that moves with the head. The trunk stays where it is. */
+const BONE_AT = { nose: 'Head', mouth: 'Head', muzzle: 'Head', eye: 'Head', neck: 'Neck3', tail: 'Tail2' };
+
 /** Longest side of every pet on the stage, so one set of props fits them all. */
 const SIZE = 3.4;
 /** The dog and cat have longer models than most, and lie down. */
@@ -35,21 +45,32 @@ export class Animal {
       node.castShadow = true;
       node.receiveShadow = true;
       node.frustumCulled = false;
-      this.prepareMaterial(node.material);
       this.meshes.push(node);
     });
     this.rigged = Boolean(this.bones.Head);
+    this.life = this.rigged ? null : new Life(this);
+    this.habit = habits(pet);
+    for (const mesh of this.meshes) {
+      this.prepareMaterial(mesh.material);
+      // Without this the shadow would not move with the skin.
+      mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      this.bendSkin(mesh.customDepthMaterial);
+    }
     this.loadedPose = Object.fromEntries(Object.entries(this.bones).map(([name, bone]) => [name, bone.quaternion.clone()]));
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 30;
   }
 
-  /** Lets the skin be pushed around up to three points in the vertex shader. */
   prepareMaterial(material) {
     material.metalness = 0;
     material.roughness = 0.85;
     material.side = THREE.DoubleSide;
     if (material.map) material.map.anisotropy = 4;
+    this.bendSkin(material);
+  }
+
+  /** Lets the vertex shader push the skin around a few points, and move a still pet. */
+  bendSkin(material) {
     material.onBeforeCompile = (shader) => {
       let uniforms = '';
       let body = '';
@@ -65,6 +86,7 @@ export class Animal {
         '#include <skinning_vertex>',
         `#include <skinning_vertex>\n${body}`,
       );
+      this.life?.install(shader);
     };
   }
 
@@ -92,6 +114,12 @@ export class Animal {
     this.box = this.bounds();
     this.rest = {};
     for (const [key, bone] of Object.entries(this.bones)) this.rest[key] = bone.quaternion.clone();
+    this.restInverse = {};
+    for (const [key, bone] of Object.entries(this.bones)) this.restInverse[key] = bone.matrixWorld.clone().invert();
+    this.findAxes();
+    this.shake = 0;
+    this.jolt = 0;
+    this.joy = 1;
     this.clearPush();
     this.anchors = this.rigged ? this.findAnchors(lying) : this.markedAnchors();
   }
@@ -182,6 +210,7 @@ export class Animal {
       shoulders: this.surface(place([(body[0] + eye[0]) / 2, body[1] + (eye[1] - body[1]) * 0.35]), [0, 1, 0]),
       underRibs: this.surface(place(body, 0, 0.1), [0.15, -1, 0.1]),
       neck: this.surface(place([(body[0] + eye[0]) / 2, (body[1] + eye[1]) / 2]), left),
+      throat: this.surface(place([nose[0] - 0.05, nose[1] - 0.16]), [0.2, -1, 0.35]),
       back,
       nose: noseTip,
       mouth,
@@ -267,21 +296,105 @@ export class Animal {
     for (const slot of this.slots) slot.push.value.set(0, 0, 0);
   }
 
-  /** Small shaking. A still model shakes as a whole. */
-  tremble(time, amount) {
+  /** How hard the pet shakes, from an effect. Kept until the next pose. */
+  tremble(amount) {
+    this.shake = amount;
+  }
+
+  /**
+   * One moment of natural movement. `time` never restarts between steps.
+   * `ease` is 1 for a pet at ease, lower while it is being treated, and 0 when it must lie still.
+   */
+  live(time, ease) {
     if (!this.rigged) {
-      this.root.rotation.z = Math.sin(time * 23) * amount * 0.12;
-      this.root.position.x = Math.sin(time * 19) * amount * 0.25;
+      this.life.update(time, ease, this.shake * 0.35);
+      if (this.habit.throat) {
+        const { point, normal } = this.anchors.throat;
+        this.push(3, point, offset.copy(normal).multiplyScalar((0.5 + 0.5 * Math.sin(time * 15)) * this.habit.throat * Math.min(1, ease * 3)), 0.35);
+      }
       return;
     }
-    const parts = ['Neck1', 'Neck3', 'FrontUpperLegL', 'FrontUpperLegR', 'BackUpperLegL', 'BackUpperLegR', 'Tail2'];
-    parts.forEach((name, i) => {
-      const bone = this.bones[name];
-      if (!bone) return;
-      const angle = Math.sin(time * (17 + i * 2.3) + i * 1.7) * amount;
-      bone.quaternion.copy(this.rest[name]).multiply(
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angle),
-      );
+    for (const [name, bone] of Object.entries(this.bones)) bone.quaternion.copy(this.rest[name]);
+    const { habit } = this;
+    if (ease > 0 && this.poseName === 'stand') {
+      const aim = look(habit, time);
+      ['Neck1', 'Neck3', 'Head'].forEach((name, i) => {
+        const share = [0.25, 0.3, 0.45][i] * ease;
+        this.spin(name, 'up', aim.yaw * share);
+        this.spin(name, 'across', aim.pitch * share);
+        this.spin(name, 'along', aim.roll * share);
+      });
+      const swish = Math.sin(time * 0.31) * 0.3 + 0.7;
+      ['Tail1', 'Tail2', 'Tail3'].forEach((name, i) => {
+        this.spin(name, 'up', Math.sin(time * habit.tailRate * this.joy - i * 0.8) * habit.tail * ease * swish * (0.4 + i * 0.3) * this.joy);
+      });
+    }
+    if (this.jolt) {
+      // The whole body gives a little under each compression.
+      this.spin('Neck1', 'across', this.jolt * 0.05);
+      this.spin('Head', 'across', -this.jolt * 0.07);
+      for (const leg of ['FrontUpperLegL', 'FrontUpperLegR']) this.spin(leg, 'across', this.jolt * 0.06);
+      this.spin('BackUpperLegL', 'across', -this.jolt * 0.03);
+    }
+    if (this.shake) this.fit(time);
+  }
+
+  /** A seizure: stiff jerks through the neck and paddling legs. */
+  fit(time) {
+    const { shake } = this;
+    const jerk = (rate, phase) => Math.sin(time * rate + phase) * (0.65 + 0.35 * Math.sin(time * 2.1 + phase));
+    const lying = this.poseName === 'side';
+    for (const [i, name] of ['Neck1', 'Neck3', 'Head', 'Tail2'].entries()) this.spin(name, 'across', jerk(26 + i * 2, i * 1.7) * shake * 0.7);
+    [['Front', 'L', 0], ['Front', 'R', 2.4], ['Back', 'L', 3.4], ['Back', 'R', 0.9]].forEach(([end, side, phase]) => {
+      const paddle = lying ? jerk(13, phase) * shake * 3.6 : jerk(29, phase) * shake * 0.5;
+      this.spin(`${end}UpperLeg${side}`, 'across', paddle);
+      this.spin(`${end}LowerLeg${side}`, 'across', Math.max(0, jerk(13, phase - 0.9)) * shake * (lying ? 3.4 : 0.4) * (end === 'Front' ? 1 : -1));
     });
+  }
+
+  /** Turn a bone about the pet's own up, across or along line, on top of its pose. */
+  spin(name, axis, angle) {
+    const bone = this.bones[name];
+    if (bone) bone.quaternion.multiply(spinBy.setFromAxisAngle(this.axes[name][axis], angle));
+  }
+
+  /** The pet's own directions as each bone sees them in this pose. */
+  findAxes() {
+    const pet = this.root.getWorldQuaternion(new THREE.Quaternion());
+    this.axes = Object.fromEntries(Object.entries(this.bones).map(([name, bone]) => {
+      const toBone = bone.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(pet);
+      const axis = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(toBone);
+      return [name, { up: axis(0, 1, 0), across: axis(1, 0, 0), along: axis(0, 0, 1) }];
+    }));
+  }
+
+  /** How far a place on the skin has moved from rest, as a matrix for whatever is fixed there. */
+  carry(place, matrix) {
+    if (this.rigged) {
+      const bone = this.bones[BONE_AT[place]];
+      if (!bone) return matrix.identity();
+      return matrix.multiplyMatrices(bone.matrixWorld, this.restInverse[bone.name]);
+    }
+    const at = this.anchors[place].point;
+    const local = this.root.worldToLocal(offset.copy(at));
+    this.life.follow(local, moved, turned);
+    this.root.localToWorld(moved);
+    return matrix.makeRotationFromQuaternion(turned).setPosition(moved.sub(offset.copy(at).applyQuaternion(turned)));
+  }
+
+  /** Remember this pose, so the next one can be reached smoothly. */
+  snapshot() {
+    return {
+      bones: Object.fromEntries(Object.entries(this.bones).map(([name, bone]) => [name, bone.quaternion.clone()])),
+      position: this.root.position.clone(),
+      quaternion: this.root.quaternion.clone(),
+    };
+  }
+
+  /** Roll from one pose to the other. `t` runs from 0 to 1. */
+  blend(from, to, t) {
+    for (const [name, bone] of Object.entries(this.bones)) bone.quaternion.slerpQuaternions(from.bones[name], to.bones[name], t);
+    this.root.quaternion.slerpQuaternions(from.quaternion, to.quaternion, t);
+    this.root.position.lerpVectors(from.position, to.position, t);
   }
 }
