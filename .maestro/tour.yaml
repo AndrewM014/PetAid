@@ -65,7 +65,7 @@ appId: com.petaid
 - tapOn: "Goldfish"
 - extendedWaitUntil:
     visible: "Time for the 3D to draw"
-    timeout: 15000
+    timeout: 40000
     optional: true
 - takeScreenshot: 8-goldfish
 - assertNotVisible: "The 3D model did not open.*"

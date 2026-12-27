@@ -253,6 +253,8 @@ async function show(spec) {
     if (!anchor) throw new Error(`Unknown place: ${mark.at}`);
     const el = document.createElement('div');
     el.className = 'mark';
+    // Shown by placeMarks, once its place is known.
+    el.style.visibility = 'hidden';
     const line = document.createElement('i');
     const text = document.createElement('span');
     text.textContent = mark.label;
@@ -276,6 +278,7 @@ async function show(spec) {
   // The camera travels between steps, but not from one pet to another.
   flyTo({ ...view, az: spec.turn ?? view.az }, first || !samePet, before ? ROLL_TIME : FLY_TIME);
   swaying = true;
+  rest = 0;
   send({ type: 'shown' });
 }
 
@@ -308,6 +311,7 @@ function placeMarks() {
     const under = Boolean(below) || y < 64;
     el.classList.toggle('below', under);
     el.hidden = projected.z > 1;
+    el.style.visibility = '';
     if (el.hidden) continue;
     // Where two labels would overlap, slide the later one along its stem, or lengthen the stem.
     let stem = STEM;

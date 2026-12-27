@@ -57,5 +57,7 @@ for (const [name, what, is, top, bottom, least] of CHECKS) {
   const good = seen / all >= least;
   failed ||= !good;
   console.log(`${good ? 'ok     ' : 'NOT SEEN'} ${name}: ${what}, ${((seen / all) * 100).toFixed(1)}% of the stage (at least ${least * 100}%)`);
+  // So the picture can be seen from the log alone: paste this into a browser's address bar.
+  if (!good) console.log(`data:image/webp;base64,${(await sharp(path.join(folder, file)).resize(270).webp({ quality: 45 }).toBuffer()).toString('base64')}`);
 }
 if (failed) process.exit(1);
